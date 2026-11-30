@@ -6,8 +6,9 @@ from .shared import TransportBackend as TransportBackend
 if typing.TYPE_CHECKING:
     from ozobot.ari.driver.native import AriNativeDriver
     from ozobot.ari.driver.web import AriWebDriver
+    from ozobot.ari.driver.android import AriAndroidDriver
 
-    type AriDriver = AriWebDriver | AriNativeDriver
+    type AriDriver = AriWebDriver | AriNativeDriver | AriAndroidDriver
 else:
     type AriDriver = typing.Any
 
@@ -20,6 +21,10 @@ def get_driver() -> type[AriDriver]:
         from ozobot.ari.driver.web import AriWebDriver
 
         return AriWebDriver
+    elif platform == "android":
+        from ozobot.ari.driver.android import AriAndroidDriver
+
+        return AriAndroidDriver
     else:
         from ozobot.ari.driver.native import AriNativeDriver
 

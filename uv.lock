@@ -844,6 +844,9 @@ evo = [
 ora = [
     { name = "ozobot-ora" },
 ]
+userio = [
+    { name = "ozobot-userio" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -861,8 +864,9 @@ requires-dist = [
     { name = "ozobot-evo", marker = "extra == 'evo'", editable = "ozobot-evo" },
     { name = "ozobot-linefollower", editable = "ozobot-linefollower" },
     { name = "ozobot-ora", marker = "extra == 'ora'", editable = "ozobot-ora" },
+    { name = "ozobot-userio", marker = "extra == 'userio'", editable = "ozobot-userio" },
 ]
-provides-extras = ["ari", "evo", "ora"]
+provides-extras = ["ari", "evo", "ora", "userio"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -983,7 +987,7 @@ dependencies = [
     { name = "ozobot-common" },
     { name = "ozobot-linefollower" },
     { name = "ozobot-userio" },
-    { name = "pydantic" },
+    { name = "pydantic", marker = "sys_platform != 'android'" },
 ]
 
 [package.metadata]
@@ -992,7 +996,7 @@ requires-dist = [
     { name = "ozobot-common", editable = "ozobot-common" },
     { name = "ozobot-linefollower", editable = "ozobot-linefollower" },
     { name = "ozobot-userio", editable = "ozobot-userio" },
-    { name = "pydantic", marker = "sys_platform != 'emscripten'", specifier = ">=2.11.5" },
+    { name = "pydantic", marker = "sys_platform != 'android' and sys_platform != 'emscripten'", specifier = ">=2.11.5" },
     { name = "pydantic", marker = "sys_platform == 'emscripten'", specifier = ">=2.10.5" },
 ]
 

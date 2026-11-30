@@ -22,6 +22,9 @@ ari = [
 evo = [
     "ozobot-evo>=0.3.0,<0.4.0",
 ]
+userio = [
+    "ozobot-userio>=0.3.3,<0.4.0"
+]
 
 [dependency-groups]
 dev = [
