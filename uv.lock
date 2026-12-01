@@ -877,13 +877,13 @@ dev = [
 name = "ozobot-ari"
 source = { editable = "ozobot-ari" }
 dependencies = [
-    { name = "ozobot-ble", marker = "sys_platform != 'emscripten'" },
+    { name = "ozobot-ble", marker = "sys_platform != 'android' and sys_platform != 'emscripten'" },
     { name = "ozobot-common" },
     { name = "ozobot-linefollower" },
     { name = "ozobot-userio", marker = "sys_platform == 'emscripten'" },
     { name = "ozobot-web", marker = "sys_platform == 'emscripten'" },
-    { name = "ozobot-webrtc", marker = "sys_platform != 'emscripten'" },
-    { name = "pydantic", marker = "sys_platform != 'emscripten'" },
+    { name = "ozobot-webrtc", marker = "sys_platform != 'android' and sys_platform != 'emscripten'" },
+    { name = "pydantic", marker = "sys_platform != 'android' and sys_platform != 'emscripten'" },
 ]
 
 [package.dev-dependencies]
@@ -894,13 +894,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ozobot-ble", marker = "sys_platform != 'emscripten'", editable = "ozobot-ble" },
+    { name = "ozobot-ble", marker = "sys_platform != 'android' and sys_platform != 'emscripten'", editable = "ozobot-ble" },
     { name = "ozobot-common", editable = "ozobot-common" },
     { name = "ozobot-linefollower", editable = "ozobot-linefollower" },
     { name = "ozobot-userio", marker = "sys_platform == 'emscripten'", editable = "ozobot-userio" },
     { name = "ozobot-web", marker = "sys_platform == 'emscripten'", editable = "ozobot-web" },
-    { name = "ozobot-webrtc", marker = "sys_platform != 'emscripten'", editable = "ozobot-webrtc" },
-    { name = "pydantic", marker = "sys_platform != 'emscripten'", specifier = ">=2.10.5" },
+    { name = "ozobot-webrtc", marker = "sys_platform != 'android' and sys_platform != 'emscripten'", editable = "ozobot-webrtc" },
+    { name = "pydantic", marker = "sys_platform != 'android' and sys_platform != 'emscripten'", specifier = ">=2.10.5" },
 ]
 
 [package.metadata.requires-dev]
@@ -1042,7 +1042,7 @@ source = { editable = "ozobot-linefollower" }
 dependencies = [
     { name = "ozobot-common" },
     { name = "ozobot-web" },
-    { name = "pydantic" },
+    { name = "pydantic", marker = "sys_platform != 'android'" },
 ]
 
 [package.dev-dependencies]
@@ -1055,7 +1055,7 @@ dev = [
 requires-dist = [
     { name = "ozobot-common", editable = "ozobot-common" },
     { name = "ozobot-web", editable = "ozobot-web" },
-    { name = "pydantic", marker = "sys_platform != 'emscripten'", specifier = ">=2.11.5" },
+    { name = "pydantic", marker = "sys_platform != 'android' and sys_platform != 'emscripten'", specifier = ">=2.11.5" },
     { name = "pydantic", marker = "sys_platform == 'emscripten'", specifier = ">=2.10.5" },
 ]
 
