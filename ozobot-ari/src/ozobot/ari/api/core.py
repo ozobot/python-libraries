@@ -18,11 +18,13 @@ class AriVirtualMemory(VirtualMemoryRegions, typing.Protocol):
 # match the interfaces
 if typing.TYPE_CHECKING:
     _vm: AriVirtualMemory
+    from ozobot.ari.driver.android import AriAndroidMemoryRegions
     from ozobot.ari.driver.native import NativeMemoryRegions
     from ozobot.ari.driver.web import AriWebMemoryRegions
 
     _vm = AriWebMemoryRegions()  # type: ignore[call-arg]
     _vm = NativeMemoryRegions()  # type: ignore[call-arg]
+    _vm = AriAndroidMemoryRegions()
 
 
 class Ari(LineFollower):
