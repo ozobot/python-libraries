@@ -36,13 +36,14 @@ class AriAndroidDriver:
             await asyncio.sleep(duration_ms / 1000)
 
     async def play_tone(self, frequency_hz: int, duration_ms: int) -> None:
-        raise NotImplementedError()
+        await _robot_bridge.playTone(frequency_hz, duration_ms / 1000)
 
     async def play_audio_asset(self, audio_name: str) -> None:
-        raise NotImplementedError()
+        await _robot_bridge.playAudio(audio_name)
 
     async def set_led(self, mask: LEDMask, red: float, green: float, blue: float) -> None:
-        raise NotImplementedError()
+        leds = [name for name, selected in conversions.led_to_protocol(mask) if selected]
+        await _robot_bridge.setLed(leds, red, green, blue)
 
     async def line_navigation(self, direction: Direction, follow: bool) -> None:
         protocol_direction = conversions.intersection_direction_to_protocol(direction)
@@ -66,10 +67,10 @@ class AriAndroidDriver:
                     # TODO: push to queue
 
     async def user_io_print(self, message: str) -> None:
-        raise NotImplementedError()
+        await _robot_bridge.userIoPrint(message)
 
     async def user_io_alert(self, message: str, *, cancellable: bool = False) -> None:
-        raise NotImplementedError()
+        await _robot_bridge.userIoAlert(message, cancellable)
 
     async def user_io_prompt[T: (str, float, int, bool, NamedColor, Direction)](
             self,
@@ -79,4 +80,16 @@ class AriAndroidDriver:
             *,
             cancellable: bool = False,
     ) -> T:
-        raise NotImplementedError()
+        index = await _robot_bridge.userIoPrompt(
+            message, [_prompt_option_label(option) for option in options], cancellable
+        )
+        return options[index]
+
+
+def _prompt_option_label(option: str | float | int | bool | NamedColor | Direction) -> str:
+    """Label of a user_io_prompt option shown to the user ("Left", "Green", "42", ...)."""
+    if isinstance(option, NamedColor):
+        return option.name
+    if isinstance(option, Direction):
+        return conversions.intersection_direction_to_protocol(option)
+    return str(option)
