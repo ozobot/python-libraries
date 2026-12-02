@@ -1,11 +1,18 @@
+from __future__ import annotations
+
+import asyncio
 import contextlib
 import math
-import _robot_bridge
+import typing
+
+from ozobot.ari import _robot_bridge, conversions
+from ozobot.ari.protocol import types
+from ozobot.linefollower import Direction, LEDMask, NamedColor
 
 
 class AriAndroidMemoryRegions:
     def __init__(self, *a, **kw) -> None:
-        raise NotImplemented()
+        raise NotImplementedError()
 
 
 class AriAndroidDriver:
@@ -38,13 +45,25 @@ class AriAndroidDriver:
         raise NotImplementedError()
 
     async def line_navigation(self, direction: Direction, follow: bool) -> None:
-        raise NotImplementedError()
-        # async with contextlib.aclosing(_robot_bridge.navigateLine("straight", "follow")) as events:
-        #     async for event in events:
-        #         print(f"Line event: {event}", flush=True)
-        #         if event["type"] == "intersection":
-        #             break
-
+        protocol_direction = conversions.intersection_direction_to_protocol(direction)
+        async with contextlib.aclosing(
+            _robot_bridge.navigateLine(protocol_direction, "Follow" if follow else "DoNotFollow")
+        ) as events:
+            async for event in events:
+                if event["type"] == "Intersection":
+                    _intersection = conversions.intersection_bitmap_from_protocol(
+                        types.Intersection(
+                            left=event["left"],
+                            right=event["right"],
+                            straight=event["straight"],
+                            backward=event["backward"],
+                        )
+                    )
+                    # TODO: push to queue
+                    return
+                elif event["type"] == "ColorCode":
+                    _code = conversions.color_code_from_protocol(event["colors"])
+                    # TODO: push to queue
 
     async def user_io_print(self, message: str) -> None:
         raise NotImplementedError()
