@@ -6,6 +6,7 @@ import math
 import typing
 
 from ozobot.ari import _robot_bridge, conversions
+from ozobot.ari.driver.shared import TransportBackend
 from ozobot.ari.protocol import types
 from ozobot.linefollower import Direction, LEDMask, NamedColor
 
@@ -22,7 +23,22 @@ class AriAndroidDriver:
 
     @classmethod
     @contextlib.asynccontextmanager
-    async def open(cls, **kw) -> typing.AsyncIterator[AriAndroidDriver]:
+    async def open(
+        cls,
+        *,
+        address: str | None = None,
+        id: str | None = None,
+        name: str | None = None,
+        connection_key: str | None = None,
+        transport_backend: TransportBackend = "auto",
+    ) -> typing.AsyncIterator[AriAndroidDriver]:
+        # The driver controls the robot it runs on - there is nothing to select or connect to. The
+        # parameters exist only for the callers passing them unset (AriHandle).
+        selection = {"address": address, "id": id, "name": name, "connection_key": connection_key}
+        if unsupported := [key for key, value in selection.items() if value is not None]:
+            raise ValueError(f"Not supported by the Android driver: {', '.join(unsupported)}")
+        if transport_backend != "auto":
+            raise ValueError(f"Invalid transport_backend for the Android driver: {transport_backend!r} (only 'auto')")
         yield cls()
 
     async def move(self, distance_mm: float, speed_mmps: float) -> None:
