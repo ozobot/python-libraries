@@ -6,20 +6,99 @@ import math
 import typing
 
 from ozobot.ari import _robot_bridge, conversions
-from ozobot.ari.driver.shared import TransportBackend
+from ozobot.ari.driver.shared import TransportBackend, geometry
 from ozobot.ari.protocol import types
 from ozobot.linefollower import Direction, LEDMask, NamedColor
+from ozobot.linefollower.api.data_access import (
+    EventWatcher,
+    EventWatcherQueue,
+    WatcherOutputContainer,
+    WatcherOutputContainerRunner,
+    deduplicate_samples,
+)
+from ozobot.linefollower.datatypes import ColorCode, IRMessage, Sample, SampleWithoutTimestamp, TimeOfFlight
+
+
+class AriAndroidLineFollowingSpeed:
+    """Line-following speed in mm/s."""
+
+    async def read(self) -> float:
+        return await _robot_bridge.getLineNavigationSpeed() * 1000
+
+    async def write(self, data: float) -> None:
+        await _robot_bridge.setLineNavigationSpeed(data / 1000)
+
+
+class AriAndroidColorSensor:
+    """Classified color of a color sensor, read from the memory snapshots of the robot."""
+
+    def __init__(self, sensor: typing.Literal["lineColor", "surfaceColor"]) -> None:
+        self._sensor = sensor
+
+    async def read(self) -> Sample[NamedColor | None]:
+        async with contextlib.aclosing(_robot_bridge.memory()) as snapshots:
+            return self._sample(await anext(snapshots))
+
+    @contextlib.asynccontextmanager
+    async def watch(self) -> typing.AsyncIterator[WatcherOutputContainer[Sample[NamedColor | None]]]:
+        async def _samples() -> typing.AsyncGenerator[Sample[NamedColor | None]]:
+            async with contextlib.aclosing(_robot_bridge.memory()) as snapshots:
+                async for snapshot in snapshots:
+                    yield self._sample(snapshot)
+
+        async with WatcherOutputContainerRunner[Sample[NamedColor | None]]() as container_runner:
+            # the snapshots are polled - only new measurements of the sensor are emitted
+            await container_runner.start(deduplicate_samples(_samples()))
+            yield container_runner.output_container
+
+    def _sample(self, snapshot: _robot_bridge.MemorySnapshot) -> Sample[NamedColor | None]:
+        reading = snapshot[self._sensor]
+        color = reading["color"]
+        return Sample(None if color is None else conversions.color_from_protocol(color), reading["timestamp"])
+
+
+class AriAndroidUnavailableSensor[T]:
+    """Sensor the Android robot does not provide - reading or watching it fails."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    async def read(self) -> T:
+        raise NotImplementedError(f"{self._name} is not available on Android")
+
+    def watch(self) -> contextlib.AbstractAsyncContextManager[WatcherOutputContainer[T]]:
+        raise NotImplementedError(f"{self._name} is not available on Android")
 
 
 class AriAndroidMemoryRegions:
-    def __init__(self, *a, **kw) -> None:
-        raise NotImplementedError()
+    def __init__(self) -> None:
+        self.intersection_queue = EventWatcherQueue(SampleWithoutTimestamp(Direction(0)))
+        self.intersection = EventWatcher(self.intersection_queue)
+
+        self.color_code_queue = EventWatcherQueue(SampleWithoutTimestamp(ColorCode(colors=tuple())))
+        self.color_code = EventWatcher(self.color_code_queue)
+
+        self.line_following_speed = AriAndroidLineFollowingSpeed()
+
+        self.line_color = AriAndroidColorSensor("lineColor")
+        self.surface_color = AriAndroidColorSensor("surfaceColor")
+
+        self.obstacle_left_front = AriAndroidUnavailableSensor[Sample[float]]("obstacle_left_front")
+        self.obstacle_right_front = AriAndroidUnavailableSensor[Sample[float]]("obstacle_right_front")
+        self.ir_message_left_front = AriAndroidUnavailableSensor[Sample[IRMessage]]("ir_message_left_front")
+        self.ir_message_right_front = AriAndroidUnavailableSensor[Sample[IRMessage]]("ir_message_right_front")
+        self.time_of_flight = AriAndroidUnavailableSensor[Sample[TimeOfFlight]]("time_of_flight")
+
+        self.geometry = geometry
 
 
 class AriAndroidDriver:
     @property
     def memory(self) -> AriAndroidMemoryRegions:
-        raise NotImplementedError()
+        return self._memory
+
+    def __init__(self) -> None:
+        self._memory = AriAndroidMemoryRegions()
 
     @classmethod
     @contextlib.asynccontextmanager
@@ -68,7 +147,7 @@ class AriAndroidDriver:
         ) as events:
             async for event in events:
                 if event["type"] == "Intersection":
-                    _intersection = conversions.intersection_bitmap_from_protocol(
+                    intersection = conversions.intersection_bitmap_from_protocol(
                         types.Intersection(
                             left=event["left"],
                             right=event["right"],
@@ -76,11 +155,12 @@ class AriAndroidDriver:
                             backward=event["backward"],
                         )
                     )
-                    # TODO: push to queue
+                    await self._memory.intersection_queue.write(SampleWithoutTimestamp(intersection))
                     return
                 elif event["type"] == "ColorCode":
-                    _code = conversions.color_code_from_protocol(event["colors"])
-                    # TODO: push to queue
+                    color_code = conversions.color_code_from_protocol(event["colors"])
+                    if color_code:
+                        await self._memory.color_code_queue.write(SampleWithoutTimestamp(color_code))
 
     async def user_io_print(self, message: str) -> None:
         await _robot_bridge.userIoPrint(message)

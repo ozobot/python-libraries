@@ -50,6 +50,21 @@ class UnknownEvent(TypedDict):
 
 LineEvent: TypeAlias = IntersectionEvent | ColorCodeEvent | UnknownEvent
 
+@type_check_only
+class ColorReading(TypedDict):
+    """Classified color of a color sensor - None for an unknown color."""
+
+    color: ColorName | None
+    timestamp: int
+    """Timestamp of the robot - a new one marks a new measurement."""
+
+@type_check_only
+class MemorySnapshot(TypedDict):
+    """Snapshot of the robot sensors."""
+
+    lineColor: ColorReading
+    surfaceColor: ColorReading
+
 class RobotBridgeError(RuntimeError):
     """
     A robot call failed - the robot functionality (JAVA side) threw an exception:
@@ -211,4 +226,32 @@ def setLed(leds: list[str], red: float, green: float, blue: float) -> Future[Non
     red, green, blue:   Color components, 0 - 1.
 
     The future raises RobotBridgeError (a RuntimeError) when the color cannot be set.
+    """
+
+def memory() -> AsyncGenerator[MemorySnapshot, None]:
+    """
+    Memory of the robot - yields snapshots of its sensors, polled while the generator is iterated:
+
+        async with contextlib.aclosing(memory()) as snapshots:
+            async for snapshot in snapshots:
+                print(snapshot["lineColor"]["color"])
+
+    Leaving the loop (break, exception, cancelled task) stops the polling - right away with
+    contextlib.aclosing(). Raises RobotBridgeError (a RuntimeError) when the memory cannot be read.
+    """
+
+def getLineNavigationSpeed() -> Future[float]:
+    """
+    Line navigation speed - returns the asyncio.Future of it, the speed in meters per second.
+
+    The future raises RobotBridgeError (a RuntimeError) when the speed cannot be read.
+    """
+
+def setLineNavigationSpeed(speed: float) -> Future[None]:
+    """
+    Set the line navigation speed - returns the asyncio.Future of it, done once it is set.
+
+    speed:  Speed in meters per second.
+
+    The future raises RobotBridgeError (a RuntimeError) when the speed cannot be set.
     """
