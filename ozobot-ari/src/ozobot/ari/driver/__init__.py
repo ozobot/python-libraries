@@ -4,9 +4,9 @@ import typing
 from .shared import TransportBackend as TransportBackend
 
 if typing.TYPE_CHECKING:
+    from ozobot.ari.driver.android import AriAndroidDriver
     from ozobot.ari.driver.native import AriNativeDriver
     from ozobot.ari.driver.web import AriWebDriver
-    from ozobot.ari.driver.android import AriAndroidDriver
 
     type AriDriver = AriWebDriver | AriNativeDriver | AriAndroidDriver
 else:
