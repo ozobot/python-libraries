@@ -7,16 +7,19 @@ from __future__ import annotations
 
 import typing
 
-from ozobot.linefollower.datatypes import ColorCode, Direction, LEDMask, NamedColor, Sample
+from ozobot.linefollower.datatypes import ColorCode, Direction, IRMessage, LEDMask, NamedColor, Sample, TimeOfFlight
 
 if typing.TYPE_CHECKING:
     from ozobot.ari._robot_bridge import (
         ColorName,
         ColorReading,
         IntersectionEvent,
+        IrMessageReading,
         LineAction,
         LineDirection,
         PromptOptions,
+        ProximityReading,
+        TimeOfFlightReading,
     )
 
 # names of the LEDs - keep in sync with `Led` of the robot bridge (OzobotBridge.kt)
@@ -100,6 +103,21 @@ def color_code_from_android(colors: typing.Sequence[ColorName | None]) -> ColorC
 
 def color_sample_from_android(reading: ColorReading) -> Sample[NamedColor | None]:
     return Sample(color_from_android(reading["color"]), reading["timestamp"])
+
+
+def obstacle_sample_from_android(reading: ProximityReading) -> Sample[float]:
+    return Sample(float(reading["value"]), reading["timestamp"])
+
+
+def ir_message_sample_from_android(reading: IrMessageReading) -> Sample[IRMessage]:
+    return Sample(IRMessage(message=reading["message"], intensity=reading["intensity"]), reading["timestamp"])
+
+
+def time_of_flight_sample_from_android(reading: TimeOfFlightReading) -> Sample[TimeOfFlight]:
+    return Sample(
+        TimeOfFlight(distance_mm=reading["distance"] * 1000, deviation_mm=reading["deviation"] * 1000),
+        reading["timestamp"],
+    )
 
 
 def leds_to_android(mask: LEDMask) -> list[str]:
