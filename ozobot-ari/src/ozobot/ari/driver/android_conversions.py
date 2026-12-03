@@ -10,7 +10,14 @@ import typing
 from ozobot.linefollower.datatypes import ColorCode, Direction, LEDMask, NamedColor, Sample
 
 if typing.TYPE_CHECKING:
-    from ozobot.ari._robot_bridge import ColorName, ColorReading, IntersectionEvent, LineAction, LineDirection
+    from ozobot.ari._robot_bridge import (
+        ColorName,
+        ColorReading,
+        IntersectionEvent,
+        LineAction,
+        LineDirection,
+        PromptOptions,
+    )
 
 # names of the LEDs - keep in sync with `Led` of the robot bridge (OzobotBridge.kt)
 _LEDS: dict[LEDMask, str] = {
@@ -100,10 +107,31 @@ def leds_to_android(mask: LEDMask) -> list[str]:
     return [_LEDS[led] for led in mask]
 
 
-def prompt_option_to_android(option: str | float | int | bool | NamedColor | Direction) -> str:
-    """Label of a user_io_prompt option shown to the user ("Left", "Green", "42", ...)."""
-    if isinstance(option, NamedColor):
-        return option.name
-    if isinstance(option, Direction):
-        return direction_to_android(option)
-    return str(option)
+def prompt_options_to_android(_type: type[object], options: typing.Sequence[object]) -> PromptOptions:
+    """
+    Options of a user_io_prompt of the given type - raises TypeError for an unsupported type or an
+    option not of the type.
+    """
+    # bool first - a bool is an int as well
+    if _type is bool:
+        return {"type": "Boolean", "options": [_prompt_option(option, bool) for option in options]}
+    if _type is int:
+        return {"type": "Integer", "options": [int(_prompt_option(option, int)) for option in options]}
+    if _type is float:
+        return {"type": "Decimal", "options": [float(_prompt_option(option, int, float)) for option in options]}
+    if _type is str:
+        return {"type": "Text", "options": [_prompt_option(option, str) for option in options]}
+    if _type is NamedColor:
+        return {"type": "Color", "options": [_prompt_option(option, NamedColor).name for option in options]}
+    if _type is Direction:
+        return {
+            "type": "Direction",
+            "options": [direction_to_android(_prompt_option(option, Direction)) for option in options],
+        }
+    raise TypeError(f"Unsupported user_io_prompt type: {_type!r}")
+
+
+def _prompt_option[T](option: object, *types: type[T]) -> T:
+    if not isinstance(option, types):
+        raise TypeError(f"user_io_prompt option {option!r} is not of type {' | '.join(t.__name__ for t in types)}")
+    return option

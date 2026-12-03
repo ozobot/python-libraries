@@ -7,7 +7,7 @@ from ozobot.ari.driver import android_conversions
 from ozobot.linefollower.datatypes import ColorCode, Direction, LEDMask, NamedColor
 
 if typing.TYPE_CHECKING:
-    from ozobot.ari._robot_bridge import ColorName, IntersectionEvent, LineDirection
+    from ozobot.ari._robot_bridge import ColorName, IntersectionEvent, LineDirection, PromptOptions
 
 
 @pytest.mark.parametrize(
@@ -123,16 +123,38 @@ def test_leds_to_android_all() -> None:
 
 
 @pytest.mark.parametrize(
-    ["option", "label"],
+    ["prompt_type", "options", "android_options"],
     argvalues=[
-        (Direction.LEFT, "Left"),
-        (NamedColor.RED, "Red"),
-        ("Hello", "Hello"),
-        (42, "42"),
-        (1.5, "1.5"),
-        (True, "True"),
+        (str, ["Hello", "World"], {"type": "Text", "options": ["Hello", "World"]}),
+        (int, [1, 42, True], {"type": "Integer", "options": [1, 42, 1]}),
+        (float, [1.5, 2], {"type": "Decimal", "options": [1.5, 2.0]}),
+        (bool, [True, False], {"type": "Boolean", "options": [True, False]}),
+        (NamedColor, [NamedColor.RED, NamedColor.WHITE], {"type": "Color", "options": ["Red", "White"]}),
+        (Direction, [Direction.LEFT, Direction.BACKWARD], {"type": "Direction", "options": ["Left", "Backward"]}),
     ],
     ids=lambda x: repr(x),
 )
-def test_prompt_option_to_android(option: str | float | int | bool | NamedColor | Direction, label: str) -> None:
-    assert android_conversions.prompt_option_to_android(option) == label
+def test_prompt_options_to_android(
+    prompt_type: type[object], options: list[object], android_options: PromptOptions
+) -> None:
+    converted = android_conversions.prompt_options_to_android(prompt_type, options)
+    assert converted == android_options
+    assert [type(option) for option in converted["options"]] == [type(option) for option in android_options["options"]]
+
+
+@pytest.mark.parametrize(
+    ["prompt_type", "options"],
+    argvalues=[
+        (str, ["Hello", 1]),
+        (int, [1, 1.5]),
+        (float, [1.5, "2"]),
+        (bool, [True, 1]),
+        (NamedColor, [NamedColor.RED, "Red"]),
+        (Direction, [Direction.LEFT, "Left"]),
+        (bytes, [b"Hello"]),
+    ],
+    ids=lambda x: repr(x),
+)
+def test_prompt_options_to_android_invalid(prompt_type: type[object], options: list[object]) -> None:
+    with pytest.raises(TypeError):
+        android_conversions.prompt_options_to_android(prompt_type, options)
