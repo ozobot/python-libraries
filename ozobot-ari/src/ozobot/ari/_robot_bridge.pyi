@@ -5,132 +5,131 @@ functionality backed by the OzobotBridge given to PythonRuntime).
 Belongs to the ozobot-ari library as `ozobot/ari/_robot_bridge.pyi` (the module is a submodule of
 its `ozobot.ari` package) - kept here until it is moved there, then remove it from here.
 
-Keep in sync with the module definition in robotbridge.cpp and with OzobotBridge.kt (shape of the
-line navigation events).
-
-The type aliases and TypedDicts (LineDirection, LineEvent, ...) exist for type checking only - use
-them in annotations (evaluated lazily since Python 3.14) or under `typing.TYPE_CHECKING`.
+Keep in sync with the module definition in robotbridge.cpp and its types in robottypes.h (the
+enums and the stream values mirror the Kotlin ones of OzobotBridge.kt). The type aliases
+(LineEvent, PromptOptions) exist for type checking only.
 """
 
+import enum
 from asyncio import Future
 from collections.abc import AsyncGenerator
 from contextlib import AbstractAsyncContextManager
-from typing import Final, Literal, TypeAlias, TypedDict, type_check_only
+from typing import overload
 
-LineDirection: TypeAlias = Literal["Left", "Straight", "Right", "Backward"]
-LineAction: TypeAlias = Literal["Follow", "DoNotFollow"]
-ColorName: TypeAlias = Literal["Green", "Black", "Red", "Blue", "White"]
+class LineDirection(enum.Flag):
+    """Direction of the line navigation - a set of them for an intersection."""
 
-LINE_DIRECTIONS: Final[tuple[LineDirection, ...]]
-LINE_ACTIONS: Final[tuple[LineAction, ...]]
+    LEFT = 1
+    STRAIGHT = 2
+    RIGHT = 4
+    BACKWARD = 8
 
-IrSide: TypeAlias = Literal["Left", "Right"]
-IR_SIDES: Final[tuple[IrSide, ...]]
+class LineAction(enum.Enum):
+    """What to do once the line navigation leaves the current position."""
 
-@type_check_only
-class IntersectionEvent(TypedDict):
-    """The navigation stopped at an intersection - which ways are open."""
+    FOLLOW = 0
+    NONE = 1
 
-    type: Literal["Intersection"]
-    left: bool
-    right: bool
-    straight: bool
-    backward: bool
+class Color(enum.Enum):
+    """Classified color."""
 
-@type_check_only
-class ColorCodeEvent(TypedDict):
-    """A color code was crossed - its colors, None for an unknown color."""
+    GREEN = 0
+    BLACK = 1
+    RED = 2
+    BLUE = 3
+    WHITE = 4
 
-    type: Literal["ColorCode"]
-    colors: list[ColorName | None]
+class IrSide(enum.Enum):
+    """Front IR sensor."""
 
-@type_check_only
-class UnknownEvent(TypedDict):
-    """An event the bridge does not know - its description (should not happen)."""
+    LEFT = 0
+    RIGHT = 1
 
-    type: Literal["Unknown"]
-    event: str
+class Led(enum.Flag):
+    """LEDs of the robot - a set of them."""
 
-LineEvent: TypeAlias = IntersectionEvent | ColorCodeEvent | UnknownEvent
+    BACK = 1
+    BUTTON = 2
+    FRONT_CENTER = 4
+    FRONT_LEFT = 8
+    FRONT_LEFT_CENTER = 16
+    FRONT_RIGHT = 32
+    FRONT_RIGHT_CENTER = 64
+    TOP = 128
 
-@type_check_only
-class ColorReading(TypedDict):
-    """Classified color of a color sensor - None for an unknown color."""
+# Values of the streams - read-only, not created in Python.
 
-    color: ColorName | None
-    timestamp: int
-    """Timestamp of the robot - a new one marks a new measurement."""
+class ColorReading:
+    """Classified color of a color sensor."""
 
-@type_check_only
-class MemorySnapshot(TypedDict):
+    @property
+    def color(self) -> Color | None:
+        """The color, None for a color the bridge does not know."""
+    @property
+    def timestamp(self) -> int:
+        """Timestamp of the robot - a new one marks a new measurement."""
+
+class MemorySnapshot:
     """Snapshot of the robot sensors."""
 
-    lineColor: ColorReading
-    surfaceColor: ColorReading
+    @property
+    def line_color(self) -> ColorReading: ...
+    @property
+    def surface_color(self) -> ColorReading: ...
 
-@type_check_only
-class ProximityReading(TypedDict):
+class Intersection:
+    """The line navigation stopped at an intersection."""
+
+    @property
+    def directions(self) -> LineDirection:
+        """The ways open from the intersection."""
+
+class ColorCode:
+    """The line navigation crossed a color code."""
+
+    @property
+    def colors(self) -> list[Color | None]:
+        """Its colors, None for a color the bridge does not know."""
+
+type LineEvent = Intersection | ColorCode
+
+class Proximity:
     """Proximity of a front IR sensor."""
 
-    value: int
-    """Intensity of the IR light reflected from an obstacle."""
-    timestamp: int
-    """Timestamp of the robot - a new one marks a new measurement."""
+    @property
+    def value(self) -> int:
+        """Intensity of the IR light reflected from an obstacle."""
+    @property
+    def timestamp(self) -> int:
+        """Timestamp of the robot - a new one marks a new measurement."""
 
-@type_check_only
-class IrMessageReading(TypedDict):
+class IrMessage:
     """IR message received by a front IR sensor."""
 
-    message: int
-    """The message, 0 - 255."""
-    intensity: int
-    timestamp: int
-    """Timestamp of the robot - a new one marks a new message."""
+    @property
+    def message(self) -> int:
+        """The message, 0 - 255."""
+    @property
+    def intensity(self) -> int: ...
+    @property
+    def timestamp(self) -> int:
+        """Timestamp of the robot - a new one marks a new message."""
 
-@type_check_only
-class TimeOfFlightReading(TypedDict):
+class TimeOfFlight:
     """Distance measured by the time of flight sensor."""
 
-    distance: float
-    """Distance in meters."""
-    deviation: float
-    """Deviation of the distance in meters."""
-    timestamp: int
-    """Time of the reception in milliseconds (the sensor has no timestamps) - a new one marks a new
-    measurement."""
+    @property
+    def distance(self) -> float:
+        """Distance in meters."""
+    @property
+    def deviation(self) -> float:
+        """Deviation of the distance in meters."""
+    @property
+    def timestamp(self) -> int:
+        """Time of the reception in milliseconds (the sensor has no timestamps) - a new one marks a
+        new measurement."""
 
-@type_check_only
-class TextOptions(TypedDict):
-    type: Literal["Text"]
-    options: list[str]
-
-@type_check_only
-class IntegerOptions(TypedDict):
-    type: Literal["Integer"]
-    options: list[int]
-
-@type_check_only
-class DecimalOptions(TypedDict):
-    type: Literal["Decimal"]
-    options: list[float]
-    """Finite numbers."""
-
-@type_check_only
-class BooleanOptions(TypedDict):
-    type: Literal["Boolean"]
-    options: list[bool]
-
-@type_check_only
-class ColorOptions(TypedDict):
-    type: Literal["Color"]
-    options: list[ColorName]
-
-@type_check_only
-class DirectionOptions(TypedDict):
-    type: Literal["Direction"]
-    options: list[LineDirection]
-
-PromptOptions: TypeAlias = TextOptions | IntegerOptions | DecimalOptions | BooleanOptions | ColorOptions | DirectionOptions
+type PromptOptions = list[bool] | list[int] | list[float] | list[Color] | list[LineDirection] | list[str]
 
 class RobotBridgeError(RuntimeError):
     """
@@ -222,17 +221,18 @@ def navigateLine(direction: LineDirection, action: LineAction) -> AsyncGenerator
     """
     Navigate the line - yields the line navigation events until the navigation ends:
 
-        async with contextlib.aclosing(navigateLine("Straight", "Follow")) as events:
+        async with contextlib.aclosing(navigateLine(LineDirection.STRAIGHT, LineAction.FOLLOW)) as events:
             async for event in events:
-                if event["type"] == "Intersection":
+                if isinstance(event, Intersection):
                     ...
 
-    direction:  Where to go from the current position.
+    direction:  Where to go from the current position - a single direction.
     action:     What to do then.
 
+    Events are Intersection (the navigation stopped there) and ColorCode (crossed on the way).
     Leaving the loop (break, exception, cancelled task) stops the navigation - right away with
-    contextlib.aclosing(). Raises ValueError for an unknown direction or action, RobotBridgeError
-    (a RuntimeError) when the navigation fails.
+    contextlib.aclosing(). Raises ValueError for more directions than one, RobotBridgeError (a
+    RuntimeError) when the navigation fails.
     """
 
 def userIoPrint(message: str) -> Future[None]:
@@ -253,20 +253,32 @@ def userIoAlert(message: str, cancellable: bool = False) -> Future[None]:
     The future raises RobotBridgeError (a RuntimeError) when the message cannot be shown.
     """
 
-def userIoPrompt(message: str, options: PromptOptions, cancellable: bool = False) -> Future[int]:
+@overload
+def userIoPrompt(message: str, options: list[bool], cancellable: bool = False) -> Future[int]:
     """
     Display a selection dialog - returns the asyncio.Future of the index of the option selected by
-    the user in options["options"]:
+    the user:
 
-        index = await userIoPrompt("Which way?", {"type": "Direction", "options": ["Left", "Right"]})
+        index = await userIoPrompt("Which way?", [LineDirection.LEFT, LineDirection.RIGHT])
 
-    options:        Options to choose from by their type (it decides how they are shown).
+    options:        Options to choose from, all of one type - it decides how they are shown.
     cancellable:    The user may dismiss the dialog as well.
 
-    Raises ValueError for an unknown type, no options or an option not of the type. The future
-    raises RobotBridgeError (a RuntimeError) when the dialog cannot be shown.
+    Raises ValueError for no options (or a direction of more members), TypeError for options of
+    mixed or other types. The future raises RobotBridgeError (a RuntimeError) when the dialog
+    cannot be shown.
     """
 
+@overload
+def userIoPrompt(message: str, options: list[int], cancellable: bool = False) -> Future[int]: ...
+@overload
+def userIoPrompt(message: str, options: list[float], cancellable: bool = False) -> Future[int]: ...
+@overload
+def userIoPrompt(message: str, options: list[Color], cancellable: bool = False) -> Future[int]: ...
+@overload
+def userIoPrompt(message: str, options: list[LineDirection], cancellable: bool = False) -> Future[int]: ...
+@overload
+def userIoPrompt(message: str, options: list[str], cancellable: bool = False) -> Future[int]: ...
 def playTone(frequency: float, duration: float) -> Future[None]:
     """
     Play a tone - returns the asyncio.Future of it, done once the tone is played.
@@ -284,13 +296,11 @@ def playAudio(name: str) -> Future[None]:
     The future raises RobotBridgeError (a RuntimeError) when the audio cannot be played.
     """
 
-def setLed(leds: list[str], red: float, green: float, blue: float) -> Future[None]:
+def setLed(leds: Led, red: float, green: float, blue: float) -> Future[None]:
     """
     Set the color of LEDs - returns the asyncio.Future of it, done once the color is set.
 
-    leds:               LEDs to set - their names of the Ari protocol: "back", "button",
-                        "frontCenter", "frontLeft", "frontLeftCenter", "frontRight",
-                        "frontRightCenter", "top".
+    leds:               LEDs to set (Led.TOP | Led.BACK, ...).
     red, green, blue:   Color components, 0 - 1.
 
     The future raises RobotBridgeError (a RuntimeError) when the color cannot be set.
@@ -302,46 +312,44 @@ def memory() -> AsyncGenerator[MemorySnapshot, None]:
 
         async with contextlib.aclosing(memory()) as snapshots:
             async for snapshot in snapshots:
-                print(snapshot["lineColor"]["color"])
+                print(snapshot.line_color.color)
 
     Leaving the loop (break, exception, cancelled task) stops the polling - right away with
     contextlib.aclosing(). Raises RobotBridgeError (a RuntimeError) when the memory cannot be read.
     """
 
-def proximity(side: IrSide) -> AsyncGenerator[ProximityReading, None]:
+def proximity(side: IrSide) -> AsyncGenerator[Proximity, None]:
     """
     Proximity of a front IR sensor - yields its measurements while the generator is iterated:
 
-        async with contextlib.aclosing(proximity("Left")) as measurements:
+        async with contextlib.aclosing(proximity(IrSide.LEFT)) as measurements:
             async for measurement in measurements:
-                print(measurement["value"])
+                print(measurement.value)
 
     Leaving the loop (break, exception, cancelled task) stops the measuring - right away with
-    contextlib.aclosing(). Raises ValueError for an unknown side, RobotBridgeError (a RuntimeError)
-    when the sensor cannot be read.
+    contextlib.aclosing(). Raises RobotBridgeError (a RuntimeError) when the sensor cannot be read.
     """
 
-def irMessage(side: IrSide) -> AsyncGenerator[IrMessageReading, None]:
+def irMessage(side: IrSide) -> AsyncGenerator[IrMessage, None]:
     """
     IR messages received by a front IR sensor - yields them while the generator is iterated:
 
-        async with contextlib.aclosing(irMessage("Left")) as messages:
+        async with contextlib.aclosing(irMessage(IrSide.LEFT)) as messages:
             async for message in messages:
-                print(message["message"], message["intensity"])
+                print(message.message, message.intensity)
 
     Leaving the loop (break, exception, cancelled task) stops the receiving - right away with
-    contextlib.aclosing(). Raises ValueError for an unknown side, RobotBridgeError (a RuntimeError)
-    when the sensor cannot be read.
+    contextlib.aclosing(). Raises RobotBridgeError (a RuntimeError) when the sensor cannot be read.
     """
 
-def timeOfFlight() -> AsyncGenerator[TimeOfFlightReading, None]:
+def timeOfFlight() -> AsyncGenerator[TimeOfFlight, None]:
     """
     Distance measured by the time of flight sensor - yields its measurements while the generator
     is iterated:
 
         async with contextlib.aclosing(timeOfFlight()) as measurements:
             async for measurement in measurements:
-                print(measurement["distance"])
+                print(measurement.distance)
 
     Leaving the loop (break, exception, cancelled task) stops the measuring - right away with
     contextlib.aclosing(). Raises RobotBridgeError (a RuntimeError) when the sensor cannot be read.
