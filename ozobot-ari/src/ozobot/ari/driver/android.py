@@ -81,23 +81,22 @@ class AriAndroidMemoryRegions:
         self.line_following_speed = AriAndroidLineFollowingSpeed()
 
         self.line_color = AriAndroidSensor(
-            lambda: _robot_bridge.memory(), lambda snapshot: color_sample_from_android(snapshot["lineColor"])
+            lambda: _robot_bridge.memory(), lambda snapshot: color_sample_from_android(snapshot.line_color)
         )
         self.surface_color = AriAndroidSensor(
-            lambda: _robot_bridge.memory(), lambda snapshot: color_sample_from_android(snapshot["surfaceColor"])
+            lambda: _robot_bridge.memory(), lambda snapshot: color_sample_from_android(snapshot.surface_color)
         )
 
-        self.obstacle_left_front = AriAndroidSensor(
-            lambda: _robot_bridge.proximity("Left"), obstacle_sample_from_android
-        )
+        left, right = _robot_bridge.IrSide.LEFT, _robot_bridge.IrSide.RIGHT
+        self.obstacle_left_front = AriAndroidSensor(lambda: _robot_bridge.proximity(left), obstacle_sample_from_android)
         self.obstacle_right_front = AriAndroidSensor(
-            lambda: _robot_bridge.proximity("Right"), obstacle_sample_from_android
+            lambda: _robot_bridge.proximity(right), obstacle_sample_from_android
         )
         self.ir_message_left_front = AriAndroidSensor(
-            lambda: _robot_bridge.irMessage("Left"), ir_message_sample_from_android
+            lambda: _robot_bridge.irMessage(left), ir_message_sample_from_android
         )
         self.ir_message_right_front = AriAndroidSensor(
-            lambda: _robot_bridge.irMessage("Right"), ir_message_sample_from_android
+            lambda: _robot_bridge.irMessage(right), ir_message_sample_from_android
         )
         self.time_of_flight = AriAndroidSensor(lambda: _robot_bridge.timeOfFlight(), time_of_flight_sample_from_android)
 
@@ -156,14 +155,13 @@ class AriAndroidDriver:
             _robot_bridge.navigateLine(direction_to_android(direction), line_action_to_android(follow))
         ) as events:
             async for event in events:
-                if event["type"] == "Intersection":
+                if isinstance(event, _robot_bridge.Intersection):
                     intersection = intersection_from_android(event)
                     await self._memory.intersection_queue.write(SampleWithoutTimestamp(intersection))
                     return
-                elif event["type"] == "ColorCode":
-                    color_code = color_code_from_android(event["colors"])
-                    if color_code:
-                        await self._memory.color_code_queue.write(SampleWithoutTimestamp(color_code))
+                color_code = color_code_from_android(event)
+                if color_code:
+                    await self._memory.color_code_queue.write(SampleWithoutTimestamp(color_code))
 
     async def user_io_print(self, message: str) -> None:
         await _robot_bridge.userIoPrint(message)

@@ -1,26 +1,103 @@
 from __future__ import annotations
 
-import typing
+import dataclasses
+import enum
+import sys
+import types
+
+
+def _fake_robot_bridge() -> types.ModuleType:
+    """
+    Stand-in of `ozobot.ari._robot_bridge` (a built-in module of the Android application) - its
+    enums and its stream values, as its stub declares them.
+    """
+
+    @dataclasses.dataclass(frozen=True)
+    class ColorReading:
+        color: object
+        timestamp: int
+
+    @dataclasses.dataclass(frozen=True)
+    class Intersection:
+        directions: object
+
+    @dataclasses.dataclass(frozen=True)
+    class ColorCode:
+        colors: list[object]
+
+    @dataclasses.dataclass(frozen=True)
+    class Proximity:
+        value: int
+        timestamp: int
+
+    @dataclasses.dataclass(frozen=True)
+    class IrMessage:
+        message: int
+        intensity: int
+        timestamp: int
+
+    @dataclasses.dataclass(frozen=True)
+    class TimeOfFlight:
+        distance: float
+        deviation: float
+        timestamp: int
+
+    module = types.ModuleType("ozobot.ari._robot_bridge")
+    module.__dict__.update(
+        LineDirection=enum.Flag("LineDirection", ["LEFT", "STRAIGHT", "RIGHT", "BACKWARD"]),
+        LineAction=enum.Enum("LineAction", ["FOLLOW", "NONE"], start=0),
+        Color=enum.Enum("Color", ["GREEN", "BLACK", "RED", "BLUE", "WHITE"], start=0),
+        IrSide=enum.Enum("IrSide", ["LEFT", "RIGHT"], start=0),
+        Led=enum.Flag(
+            "Led",
+            [
+                "BACK",
+                "BUTTON",
+                "FRONT_CENTER",
+                "FRONT_LEFT",
+                "FRONT_LEFT_CENTER",
+                "FRONT_RIGHT",
+                "FRONT_RIGHT_CENTER",
+                "TOP",
+            ],
+        ),
+        ColorReading=ColorReading,
+        Intersection=Intersection,
+        ColorCode=ColorCode,
+        Proximity=Proximity,
+        IrMessage=IrMessage,
+        TimeOfFlight=TimeOfFlight,
+    )
+    return module
+
+
+# stream values are created by the stand-in (not creatable in Python otherwise)
+fake = sys.modules.setdefault("ozobot.ari._robot_bridge", _fake_robot_bridge())
 
 import pytest
+from ozobot.ari import _robot_bridge
 from ozobot.ari.driver import android_conversions
-from ozobot.linefollower.datatypes import ColorCode, Direction, IRMessage, LEDMask, NamedColor, TimeOfFlight
-
-if typing.TYPE_CHECKING:
-    from ozobot.ari._robot_bridge import ColorName, IntersectionEvent, LineDirection, PromptOptions
+from ozobot.linefollower.datatypes import (
+    ColorCode,
+    Direction,
+    IRMessage,
+    LEDMask,
+    NamedColor,
+    TimeOfFlight,
+)
 
 
 @pytest.mark.parametrize(
     ["direction", "android_direction"],
     argvalues=[
-        (Direction.STRAIGHT, "Straight"),
-        (Direction.BACKWARD, "Backward"),
-        (Direction.LEFT, "Left"),
-        (Direction.RIGHT, "Right"),
+        (Direction.STRAIGHT, _robot_bridge.LineDirection.STRAIGHT),
+        (Direction.BACKWARD, _robot_bridge.LineDirection.BACKWARD),
+        (Direction.LEFT, _robot_bridge.LineDirection.LEFT),
+        (Direction.RIGHT, _robot_bridge.LineDirection.RIGHT),
     ],
     ids=lambda x: repr(x),
 )
-def test_direction_to_android(direction: Direction, android_direction: LineDirection) -> None:
+def test_direction_to_android(direction: Direction, android_direction: _robot_bridge.LineDirection) -> None:
     assert android_conversions.direction_to_android(direction) == android_direction
 
 
@@ -31,79 +108,78 @@ def test_direction_to_android_needs_exactly_one_direction(direction: Direction) 
 
 
 def test_line_action_to_android() -> None:
-    assert android_conversions.line_action_to_android(True) == "Follow"
-    assert android_conversions.line_action_to_android(False) == "DoNotFollow"
+    assert android_conversions.line_action_to_android(True) == _robot_bridge.LineAction.FOLLOW
+    assert android_conversions.line_action_to_android(False) == _robot_bridge.LineAction.NONE
 
 
 @pytest.mark.parametrize(
-    ["event", "intersection"],
+    ["android_directions", "intersection"],
     argvalues=[
+        (_robot_bridge.LineDirection(0), Direction(0)),
         (
-            {"type": "Intersection", "left": False, "right": False, "straight": False, "backward": False},
-            Direction(0),
-        ),
-        (
-            {"type": "Intersection", "left": True, "right": False, "straight": True, "backward": True},
+            _robot_bridge.LineDirection.LEFT
+            | _robot_bridge.LineDirection.STRAIGHT
+            | _robot_bridge.LineDirection.BACKWARD,
             Direction.LEFT | Direction.STRAIGHT | Direction.BACKWARD,
         ),
-        (
-            {"type": "Intersection", "left": False, "right": True, "straight": False, "backward": False},
-            Direction.RIGHT,
-        ),
+        (_robot_bridge.LineDirection.RIGHT, Direction.RIGHT),
     ],
     ids=lambda x: repr(x),
 )
-def test_intersection_from_android(event: IntersectionEvent, intersection: Direction) -> None:
-    assert android_conversions.intersection_from_android(event) == intersection
+def test_intersection_from_android(android_directions: _robot_bridge.LineDirection, intersection: Direction) -> None:
+    assert android_conversions.intersection_from_android(fake.Intersection(android_directions)) == intersection
 
 
 @pytest.mark.parametrize(
     ["android_color", "color"],
     argvalues=[
-        ("Green", NamedColor.GREEN),
-        ("Black", NamedColor.BLACK),
-        ("Red", NamedColor.RED),
-        ("Blue", NamedColor.BLUE),
-        ("White", NamedColor.WHITE),
+        (_robot_bridge.Color.GREEN, NamedColor.GREEN),
+        (_robot_bridge.Color.BLACK, NamedColor.BLACK),
+        (_robot_bridge.Color.RED, NamedColor.RED),
+        (_robot_bridge.Color.BLUE, NamedColor.BLUE),
+        (_robot_bridge.Color.WHITE, NamedColor.WHITE),
         (None, None),
     ],
     ids=lambda x: repr(x),
 )
-def test_color_from_android(android_color: ColorName | None, color: NamedColor | None) -> None:
+def test_color_from_android(android_color: _robot_bridge.Color | None, color: NamedColor | None) -> None:
     assert android_conversions.color_from_android(android_color) == color
 
 
 def test_color_code_from_android() -> None:
-    assert android_conversions.color_code_from_android(["Red", "Green", "Blue"]) == ColorCode(
+    red, green, blue = _robot_bridge.Color.RED, _robot_bridge.Color.GREEN, _robot_bridge.Color.BLUE
+    assert android_conversions.color_code_from_android(fake.ColorCode([red, green, blue])) == ColorCode(
         colors=(NamedColor.RED, NamedColor.GREEN, NamedColor.BLUE)
     )
-    assert android_conversions.color_code_from_android(["Red", None, "Blue"]) is None
+    assert android_conversions.color_code_from_android(fake.ColorCode([red, None, blue])) is None
 
 
 def test_color_sample_from_android() -> None:
-    sample = android_conversions.color_sample_from_android({"color": "Black", "timestamp": 1234})
+    sample = android_conversions.color_sample_from_android(fake.ColorReading(_robot_bridge.Color.BLACK, 1234))
     assert sample.value == NamedColor.BLACK
     assert sample.timestamp == 1234
 
-    assert android_conversions.color_sample_from_android({"color": None, "timestamp": 5}).value is None
+    assert android_conversions.color_sample_from_android(fake.ColorReading(None, 5)).value is None
 
 
 def test_obstacle_sample_from_android() -> None:
-    sample = android_conversions.obstacle_sample_from_android({"value": 42, "timestamp": 1234})
+    sample = android_conversions.obstacle_sample_from_android(fake.Proximity(value=42, timestamp=1234))
     assert sample.value == 42.0
     assert isinstance(sample.value, float)
     assert sample.timestamp == 1234
 
 
 def test_ir_message_sample_from_android() -> None:
-    sample = android_conversions.ir_message_sample_from_android({"message": 253, "intensity": 7, "timestamp": 1234})
+    sample = android_conversions.ir_message_sample_from_android(
+        fake.IrMessage(message=253, intensity=7, timestamp=1234)
+    )
     assert sample.value == IRMessage(message=253, intensity=7)
     assert sample.timestamp == 1234
 
 
 def test_time_of_flight_sample_from_android() -> None:
     sample = android_conversions.time_of_flight_sample_from_android(
-        {"distance": 0.25, "deviation": 0.002, "timestamp": 1234}
+        fake.TimeOfFlight(distance=0.25, deviation=0.002, timestamp=1234)
     )
     assert sample.value == TimeOfFlight(distance_mm=250.0, deviation_mm=2.0)
     assert sample.timestamp == 1234
@@ -112,55 +188,51 @@ def test_time_of_flight_sample_from_android() -> None:
 @pytest.mark.parametrize(
     ["mask", "leds"],
     argvalues=[
-        (LEDMask.FRONT_CENTER, ["frontCenter"]),
-        (LEDMask.FRONT_LEFT, ["frontLeft"]),
-        (LEDMask.FRONT_LEFT_CENTER, ["frontLeftCenter"]),
-        (LEDMask.FRONT_RIGHT, ["frontRight"]),
-        (LEDMask.FRONT_RIGHT_CENTER, ["frontRightCenter"]),
-        (LEDMask.TOP, ["top"]),
-        (LEDMask.BACK, ["back"]),
-        (LEDMask.BUTTON, ["button"]),
-        (LEDMask.TOP | LEDMask.BACK, ["top", "back"]),
-        (LEDMask(0), []),
+        (LEDMask.FRONT_CENTER, _robot_bridge.Led.FRONT_CENTER),
+        (LEDMask.FRONT_LEFT, _robot_bridge.Led.FRONT_LEFT),
+        (LEDMask.FRONT_LEFT_CENTER, _robot_bridge.Led.FRONT_LEFT_CENTER),
+        (LEDMask.FRONT_RIGHT, _robot_bridge.Led.FRONT_RIGHT),
+        (LEDMask.FRONT_RIGHT_CENTER, _robot_bridge.Led.FRONT_RIGHT_CENTER),
+        (LEDMask.TOP, _robot_bridge.Led.TOP),
+        (LEDMask.BACK, _robot_bridge.Led.BACK),
+        (LEDMask.BUTTON, _robot_bridge.Led.BUTTON),
+        (LEDMask.TOP | LEDMask.BACK, _robot_bridge.Led.TOP | _robot_bridge.Led.BACK),
+        (LEDMask(0), _robot_bridge.Led(0)),
     ],
     ids=lambda x: repr(x),
 )
-def test_leds_to_android(mask: LEDMask, leds: list[str]) -> None:
+def test_leds_to_android(mask: LEDMask, leds: _robot_bridge.Led) -> None:
     assert android_conversions.leds_to_android(mask) == leds
 
 
 def test_leds_to_android_all() -> None:
-    # every LED has a name of the robot bridge (`Led` of OzobotBridge.kt)
-    assert set(android_conversions.leds_to_android(LEDMask.ALL_ROBOT)) == {
-        "back",
-        "button",
-        "frontCenter",
-        "frontLeft",
-        "frontLeftCenter",
-        "frontRight",
-        "frontRightCenter",
-        "top",
-    }
+    # every LED of the library is an LED of the robot bridge
+    assert android_conversions.leds_to_android(LEDMask.ALL_ROBOT) == ~_robot_bridge.Led(0)
 
 
 @pytest.mark.parametrize(
     ["prompt_type", "options", "android_options"],
     argvalues=[
-        (str, ["Hello", "World"], {"type": "Text", "options": ["Hello", "World"]}),
-        (int, [1, 42, True], {"type": "Integer", "options": [1, 42, 1]}),
-        (float, [1.5, 2], {"type": "Decimal", "options": [1.5, 2.0]}),
-        (bool, [True, False], {"type": "Boolean", "options": [True, False]}),
-        (NamedColor, [NamedColor.RED, NamedColor.WHITE], {"type": "Color", "options": ["Red", "White"]}),
-        (Direction, [Direction.LEFT, Direction.BACKWARD], {"type": "Direction", "options": ["Left", "Backward"]}),
+        (bool, [True, False], [True, False]),
+        (int, [1, 42, True], [1, 42, 1]),
+        (float, [1.5, 2], [1.5, 2.0]),
+        (str, ["Hello", "World"], ["Hello", "World"]),
+        (NamedColor, [NamedColor.RED, NamedColor.WHITE], [_robot_bridge.Color.RED, _robot_bridge.Color.WHITE]),
+        (
+            Direction,
+            [Direction.LEFT, Direction.BACKWARD],
+            [_robot_bridge.LineDirection.LEFT, _robot_bridge.LineDirection.BACKWARD],
+        ),
     ],
     ids=lambda x: repr(x),
 )
 def test_prompt_options_to_android(
-    prompt_type: type[object], options: list[object], android_options: PromptOptions
+    prompt_type: type[object], options: list[object], android_options: _robot_bridge.PromptOptions
 ) -> None:
     converted = android_conversions.prompt_options_to_android(prompt_type, options)
     assert converted == android_options
-    assert [type(option) for option in converted["options"]] == [type(option) for option in android_options["options"]]
+    # the type picks the overload of `userIoPrompt` - True of an int prompt has to be 1
+    assert [type(option) for option in converted] == [type(option) for option in android_options]
 
 
 @pytest.mark.parametrize(
