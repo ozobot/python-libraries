@@ -13,7 +13,7 @@ from ozobot.ari.driver.android_conversions import (
     intersection_from_android,
     leds_to_android,
     line_action_to_android,
-    prompt_option_to_android,
+    prompt_options_to_android,
 )
 from ozobot.ari.driver.shared import TransportBackend, geometry
 from ozobot.linefollower import Direction, LEDMask, NamedColor
@@ -173,7 +173,5 @@ class AriAndroidDriver:
             *,
             cancellable: bool = False,
     ) -> T:
-        index = await _robot_bridge.userIoPrompt(
-            message, [prompt_option_to_android(option) for option in options], cancellable
-        )
+        index = await _robot_bridge.userIoPrompt(message, prompt_options_to_android(_type, options), cancellable)
         return options[index]
