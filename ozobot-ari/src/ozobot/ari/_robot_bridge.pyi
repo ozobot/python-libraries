@@ -24,6 +24,9 @@ ColorName: TypeAlias = Literal["Green", "Black", "Red", "Blue", "White"]
 LINE_DIRECTIONS: Final[tuple[LineDirection, ...]]
 LINE_ACTIONS: Final[tuple[LineAction, ...]]
 
+IrSide: TypeAlias = Literal["Left", "Right"]
+IR_SIDES: Final[tuple[IrSide, ...]]
+
 @type_check_only
 class IntersectionEvent(TypedDict):
     """The navigation stopped at an intersection - which ways are open."""
@@ -64,6 +67,37 @@ class MemorySnapshot(TypedDict):
 
     lineColor: ColorReading
     surfaceColor: ColorReading
+
+@type_check_only
+class ProximityReading(TypedDict):
+    """Proximity of a front IR sensor."""
+
+    value: int
+    """Intensity of the IR light reflected from an obstacle."""
+    timestamp: int
+    """Timestamp of the robot - a new one marks a new measurement."""
+
+@type_check_only
+class IrMessageReading(TypedDict):
+    """IR message received by a front IR sensor."""
+
+    message: int
+    """The message, 0 - 255."""
+    intensity: int
+    timestamp: int
+    """Timestamp of the robot - a new one marks a new message."""
+
+@type_check_only
+class TimeOfFlightReading(TypedDict):
+    """Distance measured by the time of flight sensor."""
+
+    distance: float
+    """Distance in meters."""
+    deviation: float
+    """Deviation of the distance in meters."""
+    timestamp: int
+    """Time of the reception in milliseconds (the sensor has no timestamps) - a new one marks a new
+    measurement."""
 
 @type_check_only
 class TextOptions(TypedDict):
@@ -272,6 +306,45 @@ def memory() -> AsyncGenerator[MemorySnapshot, None]:
 
     Leaving the loop (break, exception, cancelled task) stops the polling - right away with
     contextlib.aclosing(). Raises RobotBridgeError (a RuntimeError) when the memory cannot be read.
+    """
+
+def proximity(side: IrSide) -> AsyncGenerator[ProximityReading, None]:
+    """
+    Proximity of a front IR sensor - yields its measurements while the generator is iterated:
+
+        async with contextlib.aclosing(proximity("Left")) as measurements:
+            async for measurement in measurements:
+                print(measurement["value"])
+
+    Leaving the loop (break, exception, cancelled task) stops the measuring - right away with
+    contextlib.aclosing(). Raises ValueError for an unknown side, RobotBridgeError (a RuntimeError)
+    when the sensor cannot be read.
+    """
+
+def irMessage(side: IrSide) -> AsyncGenerator[IrMessageReading, None]:
+    """
+    IR messages received by a front IR sensor - yields them while the generator is iterated:
+
+        async with contextlib.aclosing(irMessage("Left")) as messages:
+            async for message in messages:
+                print(message["message"], message["intensity"])
+
+    Leaving the loop (break, exception, cancelled task) stops the receiving - right away with
+    contextlib.aclosing(). Raises ValueError for an unknown side, RobotBridgeError (a RuntimeError)
+    when the sensor cannot be read.
+    """
+
+def timeOfFlight() -> AsyncGenerator[TimeOfFlightReading, None]:
+    """
+    Distance measured by the time of flight sensor - yields its measurements while the generator
+    is iterated:
+
+        async with contextlib.aclosing(timeOfFlight()) as measurements:
+            async for measurement in measurements:
+                print(measurement["distance"])
+
+    Leaving the loop (break, exception, cancelled task) stops the measuring - right away with
+    contextlib.aclosing(). Raises RobotBridgeError (a RuntimeError) when the sensor cannot be read.
     """
 
 def getLineNavigationSpeed() -> Future[float]:
