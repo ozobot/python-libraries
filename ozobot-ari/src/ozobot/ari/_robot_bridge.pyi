@@ -65,6 +65,39 @@ class MemorySnapshot(TypedDict):
     lineColor: ColorReading
     surfaceColor: ColorReading
 
+@type_check_only
+class TextOptions(TypedDict):
+    type: Literal["Text"]
+    options: list[str]
+
+@type_check_only
+class IntegerOptions(TypedDict):
+    type: Literal["Integer"]
+    options: list[int]
+
+@type_check_only
+class DecimalOptions(TypedDict):
+    type: Literal["Decimal"]
+    options: list[float]
+    """Finite numbers."""
+
+@type_check_only
+class BooleanOptions(TypedDict):
+    type: Literal["Boolean"]
+    options: list[bool]
+
+@type_check_only
+class ColorOptions(TypedDict):
+    type: Literal["Color"]
+    options: list[ColorName]
+
+@type_check_only
+class DirectionOptions(TypedDict):
+    type: Literal["Direction"]
+    options: list[LineDirection]
+
+PromptOptions: TypeAlias = TextOptions | IntegerOptions | DecimalOptions | BooleanOptions | ColorOptions | DirectionOptions
+
 class RobotBridgeError(RuntimeError):
     """
     A robot call failed - the robot functionality (JAVA side) threw an exception:
@@ -186,17 +219,18 @@ def userIoAlert(message: str, cancellable: bool = False) -> Future[None]:
     The future raises RobotBridgeError (a RuntimeError) when the message cannot be shown.
     """
 
-def userIoPrompt(message: str, options: list[str], cancellable: bool = False) -> Future[int]:
+def userIoPrompt(message: str, options: PromptOptions, cancellable: bool = False) -> Future[int]:
     """
     Display a selection dialog - returns the asyncio.Future of the index of the option selected by
-    the user:
+    the user in options["options"]:
 
-        index = await userIoPrompt("Which way?", ["Left", "Right"])
+        index = await userIoPrompt("Which way?", {"type": "Direction", "options": ["Left", "Right"]})
 
-    options:        Labels of the options to choose from.
+    options:        Options to choose from by their type (it decides how they are shown).
     cancellable:    The user may dismiss the dialog as well.
 
-    The future raises RobotBridgeError (a RuntimeError) when the dialog cannot be shown.
+    Raises ValueError for an unknown type, no options or an option not of the type. The future
+    raises RobotBridgeError (a RuntimeError) when the dialog cannot be shown.
     """
 
 def playTone(frequency: float, duration: float) -> Future[None]:
