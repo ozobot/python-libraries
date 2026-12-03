@@ -5,9 +5,17 @@ import contextlib
 import math
 import typing
 
-from ozobot.ari import _robot_bridge, conversions
+from ozobot.ari import _robot_bridge
+from ozobot.ari.driver.android_conversions import (
+    color_code_from_android,
+    color_sample_from_android,
+    direction_to_android,
+    intersection_from_android,
+    leds_to_android,
+    line_action_to_android,
+    prompt_option_to_android,
+)
 from ozobot.ari.driver.shared import TransportBackend, geometry
-from ozobot.ari.protocol import types
 from ozobot.linefollower import Direction, LEDMask, NamedColor
 from ozobot.linefollower.api.data_access import (
     EventWatcher,
@@ -52,9 +60,7 @@ class AriAndroidColorSensor:
             yield container_runner.output_container
 
     def _sample(self, snapshot: _robot_bridge.MemorySnapshot) -> Sample[NamedColor | None]:
-        reading = snapshot[self._sensor]
-        color = reading["color"]
-        return Sample(None if color is None else conversions.color_from_protocol(color), reading["timestamp"])
+        return color_sample_from_android(snapshot[self._sensor])
 
 
 class AriAndroidUnavailableSensor[T]:
@@ -137,28 +143,19 @@ class AriAndroidDriver:
         await _robot_bridge.playAudio(audio_name)
 
     async def set_led(self, mask: LEDMask, red: float, green: float, blue: float) -> None:
-        leds = [name for name, selected in conversions.led_to_protocol(mask) if selected]
-        await _robot_bridge.setLed(leds, red, green, blue)
+        await _robot_bridge.setLed(leds_to_android(mask), red, green, blue)
 
     async def line_navigation(self, direction: Direction, follow: bool) -> None:
-        protocol_direction = conversions.intersection_direction_to_protocol(direction)
         async with contextlib.aclosing(
-            _robot_bridge.navigateLine(protocol_direction, "Follow" if follow else "DoNotFollow")
+            _robot_bridge.navigateLine(direction_to_android(direction), line_action_to_android(follow))
         ) as events:
             async for event in events:
                 if event["type"] == "Intersection":
-                    intersection = conversions.intersection_bitmap_from_protocol(
-                        types.Intersection(
-                            left=event["left"],
-                            right=event["right"],
-                            straight=event["straight"],
-                            backward=event["backward"],
-                        )
-                    )
+                    intersection = intersection_from_android(event)
                     await self._memory.intersection_queue.write(SampleWithoutTimestamp(intersection))
                     return
                 elif event["type"] == "ColorCode":
-                    color_code = conversions.color_code_from_protocol(event["colors"])
+                    color_code = color_code_from_android(event["colors"])
                     if color_code:
                         await self._memory.color_code_queue.write(SampleWithoutTimestamp(color_code))
 
@@ -177,15 +174,6 @@ class AriAndroidDriver:
             cancellable: bool = False,
     ) -> T:
         index = await _robot_bridge.userIoPrompt(
-            message, [_prompt_option_label(option) for option in options], cancellable
+            message, [prompt_option_to_android(option) for option in options], cancellable
         )
         return options[index]
-
-
-def _prompt_option_label(option: str | float | int | bool | NamedColor | Direction) -> str:
-    """Label of a user_io_prompt option shown to the user ("Left", "Green", "42", ...)."""
-    if isinstance(option, NamedColor):
-        return option.name
-    if isinstance(option, Direction):
-        return conversions.intersection_direction_to_protocol(option)
-    return str(option)
