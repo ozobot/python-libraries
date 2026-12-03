@@ -4,7 +4,7 @@ import typing
 
 import pytest
 from ozobot.ari.driver import android_conversions
-from ozobot.linefollower.datatypes import ColorCode, Direction, LEDMask, NamedColor
+from ozobot.linefollower.datatypes import ColorCode, Direction, IRMessage, LEDMask, NamedColor, TimeOfFlight
 
 if typing.TYPE_CHECKING:
     from ozobot.ari._robot_bridge import ColorName, IntersectionEvent, LineDirection, PromptOptions
@@ -86,6 +86,27 @@ def test_color_sample_from_android() -> None:
     assert sample.timestamp == 1234
 
     assert android_conversions.color_sample_from_android({"color": None, "timestamp": 5}).value is None
+
+
+def test_obstacle_sample_from_android() -> None:
+    sample = android_conversions.obstacle_sample_from_android({"value": 42, "timestamp": 1234})
+    assert sample.value == 42.0
+    assert isinstance(sample.value, float)
+    assert sample.timestamp == 1234
+
+
+def test_ir_message_sample_from_android() -> None:
+    sample = android_conversions.ir_message_sample_from_android({"message": 253, "intensity": 7, "timestamp": 1234})
+    assert sample.value == IRMessage(message=253, intensity=7)
+    assert sample.timestamp == 1234
+
+
+def test_time_of_flight_sample_from_android() -> None:
+    sample = android_conversions.time_of_flight_sample_from_android(
+        {"distance": 0.25, "deviation": 0.002, "timestamp": 1234}
+    )
+    assert sample.value == TimeOfFlight(distance_mm=250.0, deviation_mm=2.0)
+    assert sample.timestamp == 1234
 
 
 @pytest.mark.parametrize(
