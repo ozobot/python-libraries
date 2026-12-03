@@ -14,7 +14,11 @@ import enum
 from asyncio import Future
 from collections.abc import AsyncGenerator
 from contextlib import AbstractAsyncContextManager
-from typing import overload
+from typing import Final, overload
+
+API_REVISION: Final[int]
+"""Revision of the bridge API - see robotbridge.cpp. The application and ozobot-ari ship together
+and must carry the same number (checked when ozobot-ari is imported on Android)."""
 
 class LineDirection(enum.Flag):
     """Direction of the line navigation - a set of them for an intersection."""
