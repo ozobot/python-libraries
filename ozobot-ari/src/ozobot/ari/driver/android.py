@@ -170,12 +170,12 @@ class AriAndroidDriver:
         await _robot_bridge.userIoAlert(message, cancellable)
 
     async def user_io_prompt[T: (str, float, int, bool, NamedColor, Direction)](
-            self,
-            message: str,
-            _type: type[T],
-            options: list[T],
-            *,
-            cancellable: bool = False,
+        self,
+        message: str,
+        _type: type[T],
+        options: list[T],
+        *,
+        cancellable: bool = False,
     ) -> T:
         index = await _robot_bridge.userIoPrompt(message, prompt_options_to_android(_type, options), cancellable)
         return options[index]
