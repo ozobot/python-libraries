@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import math
+import threading
 import typing
 
 from ozobot.ari import _robot_bridge
@@ -19,6 +20,7 @@ from ozobot.ari.driver.android_conversions import (
     time_of_flight_sample_from_android,
 )
 from ozobot.ari.driver.shared import TransportBackend, geometry
+from ozobot.ari.exceptions import RobotAlreadyOpenError
 from ozobot.linefollower import Direction, LEDMask, NamedColor
 from ozobot.linefollower.api.data_access import (
     EventWatcher,
@@ -104,6 +106,9 @@ class AriAndroidMemoryRegions:
 
 
 class AriAndroidDriver:
+    # Held while the driver is open - see open().
+    _open_lock: typing.ClassVar[threading.Lock] = threading.Lock()
+
     @property
     def memory(self) -> AriAndroidMemoryRegions:
         return self._memory
@@ -129,7 +134,15 @@ class AriAndroidDriver:
             raise ValueError(f"Not supported by the Android driver: {', '.join(unsupported)}")
         if transport_backend != "auto":
             raise ValueError(f"Invalid transport_backend for the Android driver: {transport_backend!r} (only 'auto')")
-        yield cls()
+
+        # One open driver at a time: a program opening two robots would otherwise control the one
+        # robot it runs on through both of them.
+        if not cls._open_lock.acquire(blocking=False):
+            raise RobotAlreadyOpenError()
+        try:
+            yield cls()
+        finally:
+            cls._open_lock.release()
 
     async def move(self, distance_mm: float, speed_mmps: float) -> None:
         await _robot_bridge.moveStraight(distance_mm / 1000, speed_mmps / 1000)
