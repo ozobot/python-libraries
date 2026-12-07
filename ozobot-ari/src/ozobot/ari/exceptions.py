@@ -56,6 +56,16 @@ class HealthcheckTimeoutError(DriverError):
         super().__init__(f"Healthcheck response not received within {expiration_s}s")
 
 
+class RobotAlreadyOpenError(DriverError):
+    """The Android driver is opened again while it is open - there is only the robot it runs on."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The robot is already open - on Android there is only the robot the program runs on, "
+            "close it before opening it again"
+        )
+
+
 class BlocklyApplicationNotResponding(DriverError):
     """Blockly application on Ari provided invalid or empty routing key"""
 
