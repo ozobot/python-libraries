@@ -1,6 +1,6 @@
-import sys
 import typing
 
+from ozobot.common.platform import select_platform
 from ozobot.ora.datatypes import (
     Cartesian,
     FingerGripperState,
@@ -100,13 +100,11 @@ if typing.TYPE_CHECKING:
     instance: OraDriver = OraWebDriver()
 
 
+def _web() -> type[OraDriver]:
+    from ozobot.ora.driver.web import OraWebDriver
+
+    return OraWebDriver
+
+
 def get_driver() -> type[OraDriver]:
-    # don't use if sys.platform directly, mypy will then only check the platform specific branch
-    platform: str = sys.platform
-
-    if platform == "emscripten":
-        from ozobot.ora.driver.web import OraWebDriver
-
-        return OraWebDriver
-    else:
-        raise NotImplementedError("ORA native driver not yet implemented")
+    return select_platform("ORA", web=_web)

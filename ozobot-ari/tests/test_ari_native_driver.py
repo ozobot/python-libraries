@@ -51,7 +51,7 @@ def _create_query(response=None, notifications=None):
     return _MockExecutor(), query_mock
 
 
-@patch("ozobot.ari.driver.sys.platform", "linux")
+@patch("sys.platform", "linux")
 def test_import_native() -> None:
     from ozobot.ari.driver import get_driver
 

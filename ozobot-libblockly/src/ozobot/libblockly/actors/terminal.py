@@ -1,8 +1,7 @@
-import sys
 import typing
 from types import TracebackType
 
-from ozobot.common.exceptions import PlatformNotSupportedError
+from ozobot.common.platform import select_platform
 from ozobot.linefollower.datatypes import Direction, NamedColor
 
 IMPLICIT_BROWSER_TERMINAL_NAME = "BROWSER_TERMINAL"
@@ -15,17 +14,15 @@ else:
     type TerminalDriver = typing.Any
 
 
+def _web(name: str) -> TerminalDriver:
+    from ozobot.linefollower.driver.web import Rpc
+    from ozobot.userio.web import UserIoWebDriverComponent
+
+    return UserIoWebDriverComponent(Rpc(name))
+
+
 def get_driver(name: str) -> TerminalDriver:
-    # don't use if sys.platform directly, mypy will then only check the platform specific branch
-    platform: str = sys.platform
-
-    if platform == "emscripten":
-        from ozobot.linefollower.driver.web import Rpc
-        from ozobot.userio.web import UserIoWebDriverComponent
-
-        return UserIoWebDriverComponent(Rpc(name))
-    else:
-        raise PlatformNotSupportedError("Terminal")
+    return select_platform("Terminal", web=lambda: _web(name))
 
 
 class BrowserTerminal:

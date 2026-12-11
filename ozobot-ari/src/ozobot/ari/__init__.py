@@ -1,6 +1,6 @@
-import sys
+from ozobot.common.platform import Platform, current_platform
 
-if sys.platform == "android":
+if current_platform() is Platform.ANDROID:
     # The robot bridge is a built-in module of the application - check its revision here so a wrong
     # build fails at import, not at the first robot call.
     from ozobot.ari import _robot_bridge

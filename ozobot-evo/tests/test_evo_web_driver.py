@@ -7,7 +7,7 @@ from ozobot.evo.driver.web import EvoWebDriver
 _RPC_COROUTINE_MODULE_PATH = "ozobot.linefollower.driver.web.driver._rpcCoroutine"
 
 
-@patch("ozobot.evo.driver.sys.platform", "emscripten")
+@patch("sys.platform", "emscripten")
 def test_import_web() -> None:
     from ozobot.evo.driver import get_driver
 
