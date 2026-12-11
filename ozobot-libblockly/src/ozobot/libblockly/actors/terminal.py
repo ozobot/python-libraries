@@ -4,12 +4,12 @@ from types import TracebackType
 
 from ozobot.common.exceptions import PlatformNotSupportedError
 from ozobot.linefollower.datatypes import Direction, NamedColor
-from ozobot.linefollower.driver.web import Rpc
-from ozobot.userio.web import UserIoWebDriverComponent
 
 IMPLICIT_BROWSER_TERMINAL_NAME = "BROWSER_TERMINAL"
 
 if typing.TYPE_CHECKING:
+    from ozobot.userio.web import UserIoWebDriverComponent
+
     type TerminalDriver = UserIoWebDriverComponent
 else:
     type TerminalDriver = typing.Any
@@ -20,6 +20,9 @@ def get_driver(name: str) -> TerminalDriver:
     platform: str = sys.platform
 
     if platform == "emscripten":
+        from ozobot.linefollower.driver.web import Rpc
+        from ozobot.userio.web import UserIoWebDriverComponent
+
         return UserIoWebDriverComponent(Rpc(name))
     else:
         raise PlatformNotSupportedError("Terminal")

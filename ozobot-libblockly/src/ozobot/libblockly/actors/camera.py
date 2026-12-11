@@ -3,25 +3,12 @@ from __future__ import annotations
 import sys
 import typing
 
-import pydantic
 from ozobot.actors.actors import context
 from ozobot.common.exceptions import PlatformNotSupportedError
-from ozobot.linefollower.driver.web import Rpc, rpctypes
-
-
-class GrabImageRequest(rpctypes.BaseRequest):
-    method: typing.Literal["grabImage"] = "grabImage"
-
-
-class CameraWebDriver:
-    def __init__(self, name: str) -> None:
-        self._rpc = Rpc(name)
-
-    async def grab_image(self) -> str:
-        return await self._rpc.execute(GrabImageRequest(), pydantic.TypeAdapter(str))
-
 
 if typing.TYPE_CHECKING:
+    from ozobot.libblockly.actors._driver.web import CameraWebDriver
+
     type CameraDriver = CameraWebDriver
 else:
     type CameraDriver = typing.Any
@@ -32,6 +19,8 @@ def get_driver(name: str) -> CameraDriver:
     platform: str = sys.platform
 
     if platform == "emscripten":
+        from ozobot.libblockly.actors._driver.web import CameraWebDriver
+
         return CameraWebDriver(name)
     else:
         raise PlatformNotSupportedError("Camera")
