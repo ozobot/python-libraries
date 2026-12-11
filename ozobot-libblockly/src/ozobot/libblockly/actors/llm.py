@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import sys
 import typing
 
 from ozobot.actors.actors import context
-from ozobot.common.exceptions import PlatformNotSupportedError
+from ozobot.common.platform import select_platform
 from ozobot.linefollower.datatypes import Direction, NamedColor
 
 if typing.TYPE_CHECKING:
@@ -15,16 +14,14 @@ else:
     type LLMDriver = typing.Any
 
 
+def _web(name: str) -> LLMDriver:
+    from ozobot.libblockly.actors._driver.web import LLMWebDriver
+
+    return LLMWebDriver(name)
+
+
 def get_driver(name: str) -> LLMDriver:
-    # don't use if sys.platform directly, mypy will then only check the platform specific branch
-    platform: str = sys.platform
-
-    if platform == "emscripten":
-        from ozobot.libblockly.actors._driver.web import LLMWebDriver
-
-        return LLMWebDriver(name)
-    else:
-        raise PlatformNotSupportedError("LLM")
+    return select_platform("LLM", web=lambda: _web(name))
 
 
 class LLMBot:

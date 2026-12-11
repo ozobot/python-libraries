@@ -1,5 +1,6 @@
-import sys
 import typing
+
+from ozobot.common.platform import select_platform
 
 if typing.TYPE_CHECKING:
     from ozobot.evo.driver.native import EvoNativeDriver
@@ -10,15 +11,17 @@ else:
     type EvoDriver = typing.Any
 
 
+def _web() -> type[EvoDriver]:
+    from ozobot.evo.driver.web import EvoWebDriver
+
+    return EvoWebDriver
+
+
+def _native() -> type[EvoDriver]:
+    from ozobot.evo.driver.native import EvoNativeDriver
+
+    return EvoNativeDriver
+
+
 def get_driver() -> type[EvoDriver]:
-    # don't use if sys.platform directly, mypy will then only check the platform specific branch
-    platform: str = sys.platform
-
-    if platform == "emscripten":
-        from ozobot.evo.driver.web import EvoWebDriver
-
-        return EvoWebDriver
-    else:
-        from ozobot.evo.driver.native import EvoNativeDriver
-
-        return EvoNativeDriver
+    return select_platform("Evo", web=_web, native=_native)

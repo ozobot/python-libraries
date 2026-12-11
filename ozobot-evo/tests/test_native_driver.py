@@ -31,7 +31,7 @@ def _create_command(
     return _resp()
 
 
-@patch("ozobot.evo.driver.sys.platform", "linux")
+@patch("sys.platform", "linux")
 def test_import_native() -> None:
     from ozobot.evo.driver import get_driver
 

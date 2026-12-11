@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import sys
 import typing
 
 from ozobot.actors.actors import context
-from ozobot.common.exceptions import PlatformNotSupportedError
+from ozobot.common.platform import select_platform
 
 if typing.TYPE_CHECKING:
     from ozobot.libblockly.actors._driver.web import CameraWebDriver
@@ -14,16 +13,14 @@ else:
     type CameraDriver = typing.Any
 
 
+def _web(name: str) -> CameraDriver:
+    from ozobot.libblockly.actors._driver.web import CameraWebDriver
+
+    return CameraWebDriver(name)
+
+
 def get_driver(name: str) -> CameraDriver:
-    # don't use if sys.platform directly, mypy will then only check the platform specific branch
-    platform: str = sys.platform
-
-    if platform == "emscripten":
-        from ozobot.libblockly.actors._driver.web import CameraWebDriver
-
-        return CameraWebDriver(name)
-    else:
-        raise PlatformNotSupportedError("Camera")
+    return select_platform("Camera", web=lambda: _web(name))
 
 
 class Camera:
