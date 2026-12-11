@@ -2,8 +2,7 @@ from unittest.mock import AsyncMock, patch
 
 import pydantic
 import pytest
-from ozobot.libblockly.actors.camera import CameraWebDriver
-from ozobot.libblockly.actors.llm import LLMWebDriver
+from ozobot.libblockly.actors._driver.web import CameraWebDriver, LLMWebDriver
 from ozobot.linefollower.datatypes import Direction, NamedColor
 
 _RPC_COROUTINE_MODULE_PATH = "ozobot.linefollower.driver.web.driver._rpcCoroutine"
