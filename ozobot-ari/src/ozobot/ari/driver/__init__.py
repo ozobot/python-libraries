@@ -1,5 +1,6 @@
-import sys
 import typing
+
+from ozobot.common.platform import select_platform
 
 from .shared import TransportBackend as TransportBackend
 
@@ -12,15 +13,17 @@ else:
     type AriDriver = typing.Any
 
 
+def _web() -> type[AriDriver]:
+    from ozobot.ari.driver.web import AriWebDriver
+
+    return AriWebDriver
+
+
+def _native() -> type[AriDriver]:
+    from ozobot.ari.driver.native import AriNativeDriver
+
+    return AriNativeDriver
+
+
 def get_driver() -> type[AriDriver]:
-    # don't use if sys.platform directly, mypy will then only check the platform specific branch
-    platform: str = sys.platform
-
-    if platform == "emscripten":
-        from ozobot.ari.driver.web import AriWebDriver
-
-        return AriWebDriver
-    else:
-        from ozobot.ari.driver.native import AriNativeDriver
-
-        return AriNativeDriver
+    return select_platform("Ari", web=_web, native=_native)
