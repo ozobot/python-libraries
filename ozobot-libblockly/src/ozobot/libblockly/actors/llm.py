@@ -33,13 +33,30 @@ class LLMBot:
       `LLMBot` Python API is experimental and may change
     """
 
-    def __init__(self, name: str):
-        self.device_name = name
-        self._exit_stack = contextlib.AsyncExitStack()
+    @typing.overload
+    def __init__(self, driver: LLMDriver, /) -> None: ...
 
-    async def __aenter__(self):
-        Driver = get_driver()
-        self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self.device_name))
+    @typing.overload
+    # TODO: deprecate in a later release
+    # @warnings.deprecated("Use `LLMBotHandle(name=...)` instead")
+    def __init__(self, name: str) -> None: ...
+
+    # the parameter is called `name` to keep the legacy `LLMBot(name=...)` call working
+    def __init__(self, name: LLMDriver | str) -> None:
+        self._exit_stack = contextlib.AsyncExitStack()
+        self._legacy_name: str | None = None
+        if isinstance(name, str):
+            # legacy: the driver is opened on `__aenter__`
+            self.device_name = name
+            self._legacy_name = name
+        else:
+            self._driver = name
+
+    # kept for backward compatibility, no-op for instances created by `LLMBotHandle`
+    async def __aenter__(self) -> typing.Self:
+        if self._legacy_name is not None:
+            Driver = get_driver()
+            self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self._legacy_name))
         return self
 
     async def __aexit__(self, exc_type, exc, tb):
@@ -49,6 +66,31 @@ class LLMBot:
         self, _type: type[T], prompt: str, images: list[str]
     ) -> T:
         return await self._driver.prompt_llm(_type, prompt, images)
+
+
+class LLMBotHandle:
+    """
+    Opens a connection to the LLM actor with the given name.
+
+    .. note::
+      `LLMBot` Python API is experimental and may change
+    """
+
+    def __init__(self, *, name: str) -> None:
+        self._name = name
+        self._exit_stack = contextlib.AsyncExitStack()
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    async def __aenter__(self) -> LLMBot:
+        Driver = get_driver()
+        driver = await self._exit_stack.enter_async_context(Driver.open(name=self._name))
+        return LLMBot(driver)
+
+    async def __aexit__(self, exc_type, exc, tb):
+        await self._exit_stack.__aexit__(exc_type, exc, tb)
 
 
 async def prompt_llm[T: (str, float, int, bool, NamedColor, Direction)](
