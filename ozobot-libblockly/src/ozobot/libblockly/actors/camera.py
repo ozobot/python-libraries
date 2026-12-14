@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import typing
 
 from ozobot.actors.actors import context
@@ -13,14 +14,14 @@ else:
     type CameraDriver = typing.Any
 
 
-def _web(name: str) -> CameraDriver:
+def _web() -> type[CameraDriver]:
     from ozobot.libblockly.actors._driver.web import CameraWebDriver
 
-    return CameraWebDriver(name)
+    return CameraWebDriver
 
 
-def get_driver(name: str) -> CameraDriver:
-    return select_platform("Camera", web=lambda: _web(name))
+def get_driver() -> type[CameraDriver]:
+    return select_platform("Camera", web=_web)
 
 
 class Camera:
@@ -33,13 +34,15 @@ class Camera:
 
     def __init__(self, name: str):
         self.device_name = name
-        self._driver = get_driver(name)
+        self._exit_stack = contextlib.AsyncExitStack()
 
     async def __aenter__(self):
+        Driver = get_driver()
+        self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self.device_name))
         return self
 
     async def __aexit__(self, exc_type, exc, tb):
-        pass
+        await self._exit_stack.__aexit__(exc_type, exc, tb)
 
     async def grab_image(self) -> str:
         return await self._driver.grab_image()
