@@ -1,10 +1,10 @@
 import asyncio
 from unittest.mock import AsyncMock, Mock, call, patch
 
-from ozobot.libblockly.motion import set_wheel_speed
+from ozobot.libblockly.actors.motion import set_wheel_speed
 
 
-@patch("ozobot.libblockly.motion.set_velocity")
+@patch("ozobot.libblockly.actors.motion.set_velocity")
 async def test_set_wheel_speed_stop(set_velocity_mock: AsyncMock) -> None:
     await set_wheel_speed(0, 0)
     set_velocity_mock.assert_called_with(0, 0, 0)
@@ -30,8 +30,8 @@ def _mock_line_follower(context_mock: Mock) -> None:
     context_mock.dispatcher._find_callable_in_stack.return_value = (actor, None)
 
 
-@patch("ozobot.libblockly.motion.context")
-@patch("ozobot.libblockly.motion.set_velocity")
+@patch("ozobot.libblockly.actors.motion.context")
+@patch("ozobot.libblockly.actors.motion.set_velocity")
 async def test_set_wheel_speed_stop_supersedes(set_velocity_mock: AsyncMock, context_mock: Mock) -> None:
     set_velocity_mock.side_effect = _superseding_set_velocity()
     _mock_line_follower(context_mock)
@@ -53,8 +53,8 @@ async def test_set_wheel_speed_stop_supersedes(set_velocity_mock: AsyncMock, con
     assert set_velocity_mock.call_args_list == [call(10, 0, -1), call(0, 0, 0)]
 
 
-@patch("ozobot.libblockly.motion.context")
-@patch("ozobot.libblockly.motion.set_velocity")
+@patch("ozobot.libblockly.actors.motion.context")
+@patch("ozobot.libblockly.actors.motion.set_velocity")
 async def test_set_wheel_speed_cancelled_with_parent(set_velocity_mock: AsyncMock, context_mock: Mock) -> None:
     set_velocity_mock.side_effect = _superseding_set_velocity()
     _mock_line_follower(context_mock)
@@ -80,3 +80,9 @@ async def test_set_wheel_speed_cancelled_with_parent(set_velocity_mock: AsyncMoc
     await asyncio.wait([parent_task, velocity_task], timeout=1)
     assert parent_task.cancelled()
     assert velocity_task.cancelled()
+
+
+def test_legacy_motion_module() -> None:
+    from ozobot.libblockly import motion
+
+    assert motion.set_wheel_speed is set_wheel_speed
