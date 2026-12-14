@@ -5,6 +5,8 @@ from ozobot.linefollower.datatypes import Color, ColorCode, Direction, LEDMask, 
 from ozobot.linefollower.driver.interface import ReadableRegion, ReadableWritableRegion
 
 from .core import LineFollower
+from .light_effects import LightEffects
+from .special_moves import SpecialMoves
 
 
 class SyncDataAccessRead[T]:
@@ -48,9 +50,172 @@ class SyncMemoryRegions:
         """
 
 
+class SyncSpecialMoves:
+    """
+    Predefined movements.
+
+    Available as :py:attr:`~ozobot.linefollower.api.sync.SyncLineFollower.special_moves` of the robot.
+    """
+
+    def __init__(self, special_moves: SpecialMoves) -> None:
+        self._special_moves = special_moves
+
+    @as_sync
+    async def zigzag(self, speed_mmps: float) -> None:
+        """
+        Move forward in a zigzag pattern.
+
+        :param speed_mmps: Movement speed in millimeters per second. The sign is ignored.
+
+        .. code-block:: python
+
+            robot.special_moves.zigzag(50)
+        """
+        await self._special_moves.zigzag(speed_mmps)
+
+    @as_sync
+    async def wave(self, speed_mmps: float) -> None:
+        """
+        Move in a wave pattern.
+
+        :param speed_mmps: Movement speed in millimeters per second. If negative, the robot moves backwards.
+        :raises ValueError: when the speed is zero
+
+        .. code-block:: python
+
+            robot.special_moves.wave(50)
+        """
+        await self._special_moves.wave(speed_mmps)
+
+    @as_sync
+    async def circle(self, radius_mm: float, speed_mmps: float, duration_s: float, *, clockwise: bool = False) -> None:
+        """
+        Move in a circle.
+
+        The robot moves along a circle with the given radius for the given duration. The circle is
+        counter-clockwise by default.
+
+        :param radius_mm: Circle radius in millimeters
+        :param speed_mmps: Movement speed in millimeters per second. If negative, the robot moves backwards.
+        :param duration_s: Movement duration in seconds
+        :param clockwise: Move clockwise instead of counter-clockwise
+        :raises ValueError: when the radius is not positive
+
+        .. code-block:: python
+
+            # move counter-clockwise along a circle with 100mm radius for 5 seconds
+            robot.special_moves.circle(100, 50, 5)
+
+            # the same but clockwise
+            robot.special_moves.circle(100, 50, 5, clockwise=True)
+        """
+        await self._special_moves.circle(radius_mm, speed_mmps, duration_s, clockwise=clockwise)
+
+
+class SyncLightEffects:
+    """
+    Predefined LED animations.
+
+    Available as :py:attr:`~ozobot.linefollower.api.sync.SyncLineFollower.light_effects` of the robot.
+    """
+
+    def __init__(self, light_effects: LightEffects) -> None:
+        self._light_effects = light_effects
+
+    @as_sync
+    async def police_lights(self) -> None:
+        """
+        Flash the front LEDs red and blue like police lights.
+
+        .. code-block:: python
+
+            robot.light_effects.police_lights()
+        """
+        await self._light_effects.police_lights()
+
+    @as_sync
+    async def rainbow(self) -> None:
+        """
+        Smoothly cycle the front and top LEDs through the colors of the rainbow.
+
+        .. code-block:: python
+
+            robot.light_effects.rainbow()
+        """
+        await self._light_effects.rainbow()
+
+    @as_sync
+    async def traffic_lights(self) -> None:
+        """
+        Show a traffic light sequence: green, orange, red and orange again.
+
+        .. code-block:: python
+
+            robot.light_effects.traffic_lights()
+        """
+        await self._light_effects.traffic_lights()
+
+    @as_sync
+    async def disco(self) -> None:
+        """
+        Quickly change colors of the front and top LEDs like disco lights.
+
+        .. code-block:: python
+
+            robot.light_effects.disco()
+        """
+        await self._light_effects.disco()
+
+    @as_sync
+    async def christmas_tree(self) -> None:
+        """
+        Slowly rotate colors of the front and top LEDs like Christmas tree lights.
+
+        .. code-block:: python
+
+            robot.light_effects.christmas_tree()
+        """
+        await self._light_effects.christmas_tree()
+
+    @as_sync
+    async def firework(self) -> None:
+        """
+        Flash and fade the front and top LEDs like fireworks.
+
+        .. code-block:: python
+
+            robot.light_effects.firework()
+        """
+        await self._light_effects.firework()
+
+
 class SyncLineFollower:
     def __init__(self, linefollower: LineFollower) -> None:
         self._linefollower = linefollower
+
+    @property
+    def special_moves(self) -> SyncSpecialMoves:
+        """
+        Predefined movements, such as a zigzag or a circle.
+
+        .. code-block:: python
+
+            robot.special_moves.zigzag(50)
+        """
+
+        return SyncSpecialMoves(self._linefollower.special_moves)
+
+    @property
+    def light_effects(self) -> SyncLightEffects:
+        """
+        Predefined LED animations, such as police lights or a rainbow.
+
+        .. code-block:: python
+
+            robot.light_effects.rainbow()
+        """
+
+        return SyncLightEffects(self._linefollower.light_effects)
 
     @as_sync
     async def move(self, distance_mm: float, speed_mps: float) -> None:
