@@ -26,13 +26,30 @@ def get_driver() -> type[TerminalDriver]:
 
 
 class BrowserTerminal:
-    def __init__(self, name: str = IMPLICIT_BROWSER_TERMINAL_NAME) -> None:
-        self.device_name = name
-        self._exit_stack = contextlib.AsyncExitStack()
+    @typing.overload
+    def __init__(self, driver: TerminalDriver, /) -> None: ...
 
+    @typing.overload
+    # TODO: deprecate in a later release
+    # @warnings.deprecated("Use `BrowserTerminalHandle(name=...)` instead")
+    def __init__(self, name: str = IMPLICIT_BROWSER_TERMINAL_NAME) -> None: ...
+
+    # the parameter is called `name` to keep the legacy `BrowserTerminal(name=...)` call working
+    def __init__(self, name: TerminalDriver | str = IMPLICIT_BROWSER_TERMINAL_NAME) -> None:
+        self._exit_stack = contextlib.AsyncExitStack()
+        self._legacy_name: str | None = None
+        if isinstance(name, str):
+            # legacy: the driver is opened on `__aenter__`
+            self.device_name = name
+            self._legacy_name = name
+        else:
+            self._driver = name
+
+    # kept for backward compatibility, no-op for instances created by `BrowserTerminalHandle`
     async def __aenter__(self) -> typing.Self:
-        Driver = get_driver()
-        self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self.device_name))
+        if self._legacy_name is not None:
+            Driver = get_driver()
+            self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self._legacy_name))
         return self
 
     async def __aexit__(
@@ -55,3 +72,27 @@ class BrowserTerminal:
         cancellable: bool = False,
     ) -> T:
         return await self._driver.prompt(message, _type, options, cancellable=cancellable)
+
+
+class BrowserTerminalHandle:
+    """
+    Opens a connection to the browser terminal with the given name.
+    """
+
+    def __init__(self, *, name: str = IMPLICIT_BROWSER_TERMINAL_NAME) -> None:
+        self._name = name
+        self._exit_stack = contextlib.AsyncExitStack()
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    async def __aenter__(self) -> BrowserTerminal:
+        Driver = get_driver()
+        driver = await self._exit_stack.enter_async_context(Driver.open(name=self._name))
+        return BrowserTerminal(driver)
+
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None
+    ) -> None:
+        await self._exit_stack.__aexit__(exc_type, exc_val, exc_tb)

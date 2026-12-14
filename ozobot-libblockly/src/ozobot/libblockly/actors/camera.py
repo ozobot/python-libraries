@@ -32,13 +32,30 @@ class Camera:
       `Camera` Python API is experimental and may change
     """
 
-    def __init__(self, name: str):
-        self.device_name = name
-        self._exit_stack = contextlib.AsyncExitStack()
+    @typing.overload
+    def __init__(self, driver: CameraDriver, /) -> None: ...
 
-    async def __aenter__(self):
-        Driver = get_driver()
-        self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self.device_name))
+    @typing.overload
+    # TODO: deprecate in a later release
+    # @warnings.deprecated("Use `CameraHandle(name=...)` instead")
+    def __init__(self, name: str) -> None: ...
+
+    # the parameter is called `name` to keep the legacy `Camera(name=...)` call working
+    def __init__(self, name: CameraDriver | str) -> None:
+        self._exit_stack = contextlib.AsyncExitStack()
+        self._legacy_name: str | None = None
+        if isinstance(name, str):
+            # legacy: the driver is opened on `__aenter__`
+            self.device_name = name
+            self._legacy_name = name
+        else:
+            self._driver = name
+
+    # kept for backward compatibility, no-op for instances created by `CameraHandle`
+    async def __aenter__(self) -> typing.Self:
+        if self._legacy_name is not None:
+            Driver = get_driver()
+            self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self._legacy_name))
         return self
 
     async def __aexit__(self, exc_type, exc, tb):
@@ -46,6 +63,31 @@ class Camera:
 
     async def grab_image(self) -> str:
         return await self._driver.grab_image()
+
+
+class CameraHandle:
+    """
+    Opens a connection to the camera with the given name.
+
+    .. note::
+      `Camera` Python API is experimental and may change
+    """
+
+    def __init__(self, *, name: str) -> None:
+        self._name = name
+        self._exit_stack = contextlib.AsyncExitStack()
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    async def __aenter__(self) -> Camera:
+        Driver = get_driver()
+        driver = await self._exit_stack.enter_async_context(Driver.open(name=self._name))
+        return Camera(driver)
+
+    async def __aexit__(self, exc_type, exc, tb):
+        await self._exit_stack.__aexit__(exc_type, exc, tb)
 
 
 async def grab_image() -> str:
