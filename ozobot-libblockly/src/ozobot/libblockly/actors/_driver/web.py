@@ -6,6 +6,7 @@ actors. Mirrors the ``driver/web.py`` layout of the robot drivers.
 
 from __future__ import annotations
 
+import contextlib
 import typing
 
 import pydantic
@@ -13,6 +14,7 @@ from ozobot.linefollower.datatypes import Direction, NamedColor
 from ozobot.linefollower.driver.web import Rpc, rpctypes
 from ozobot.userio import conversions
 from ozobot.userio.datatypes import TUserIoPrompt
+from ozobot.userio.web import UserIoWebDriverComponent
 
 
 class GrabImageRequest(rpctypes.BaseRequest):
@@ -22,6 +24,11 @@ class GrabImageRequest(rpctypes.BaseRequest):
 class CameraWebDriver:
     def __init__(self, name: str) -> None:
         self._rpc = Rpc(name)
+
+    @classmethod
+    @contextlib.asynccontextmanager
+    async def open(cls, *, name: str) -> typing.AsyncIterator[typing.Self]:
+        yield cls(name)
 
     async def grab_image(self) -> str:
         return await self._rpc.execute(GrabImageRequest(), pydantic.TypeAdapter(str))
@@ -42,6 +49,11 @@ class LLMWebDriver:
     def __init__(self, name: str) -> None:
         self._rpc = Rpc(name)
 
+    @classmethod
+    @contextlib.asynccontextmanager
+    async def open(cls, *, name: str) -> typing.AsyncIterator[typing.Self]:
+        yield cls(name)
+
     async def prompt_llm[T: (str, int, float, bool, NamedColor, Direction)](
         self, _type: type[T], prompt: str, images: list[str]
     ) -> T:
@@ -53,3 +65,10 @@ class LLMWebDriver:
         if issubclass(_type, (NamedColor, Direction)) and isinstance(response, str):
             response = response.capitalize()
         return conversions.cast_web_prompt_response(_type, response)
+
+
+class TerminalWebDriver(UserIoWebDriverComponent):
+    @classmethod
+    @contextlib.asynccontextmanager
+    async def open(cls, *, name: str) -> typing.AsyncIterator[typing.Self]:
+        yield cls(Rpc(name))

@@ -1,3 +1,4 @@
+import contextlib
 import typing
 from types import TracebackType
 
@@ -7,36 +8,37 @@ from ozobot.linefollower.datatypes import Direction, NamedColor
 IMPLICIT_BROWSER_TERMINAL_NAME = "BROWSER_TERMINAL"
 
 if typing.TYPE_CHECKING:
-    from ozobot.userio.web import UserIoWebDriverComponent
+    from ozobot.libblockly.actors._driver.web import TerminalWebDriver
 
-    type TerminalDriver = UserIoWebDriverComponent
+    type TerminalDriver = TerminalWebDriver
 else:
     type TerminalDriver = typing.Any
 
 
-def _web(name: str) -> TerminalDriver:
-    from ozobot.linefollower.driver.web import Rpc
-    from ozobot.userio.web import UserIoWebDriverComponent
+def _web() -> type[TerminalDriver]:
+    from ozobot.libblockly.actors._driver.web import TerminalWebDriver
 
-    return UserIoWebDriverComponent(Rpc(name))
+    return TerminalWebDriver
 
 
-def get_driver(name: str) -> TerminalDriver:
-    return select_platform("Terminal", web=lambda: _web(name))
+def get_driver() -> type[TerminalDriver]:
+    return select_platform("Terminal", web=_web)
 
 
 class BrowserTerminal:
     def __init__(self, name: str = IMPLICIT_BROWSER_TERMINAL_NAME) -> None:
         self.device_name = name
-        self._driver = get_driver(name)
+        self._exit_stack = contextlib.AsyncExitStack()
 
     async def __aenter__(self) -> typing.Self:
+        Driver = get_driver()
+        self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self.device_name))
         return self
 
     async def __aexit__(
         self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None
     ) -> None:
-        pass
+        await self._exit_stack.__aexit__(exc_type, exc_val, exc_tb)
 
     async def user_io_print(self, message: str) -> None:
         return await self._driver.print(message)

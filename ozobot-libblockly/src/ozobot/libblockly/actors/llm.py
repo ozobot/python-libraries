@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import typing
 
 from ozobot.actors.actors import context
@@ -14,14 +15,14 @@ else:
     type LLMDriver = typing.Any
 
 
-def _web(name: str) -> LLMDriver:
+def _web() -> type[LLMDriver]:
     from ozobot.libblockly.actors._driver.web import LLMWebDriver
 
-    return LLMWebDriver(name)
+    return LLMWebDriver
 
 
-def get_driver(name: str) -> LLMDriver:
-    return select_platform("LLM", web=lambda: _web(name))
+def get_driver() -> type[LLMDriver]:
+    return select_platform("LLM", web=_web)
 
 
 class LLMBot:
@@ -34,13 +35,15 @@ class LLMBot:
 
     def __init__(self, name: str):
         self.device_name = name
-        self._driver = get_driver(name)
+        self._exit_stack = contextlib.AsyncExitStack()
 
     async def __aenter__(self):
+        Driver = get_driver()
+        self._driver = await self._exit_stack.enter_async_context(Driver.open(name=self.device_name))
         return self
 
     async def __aexit__(self, exc_type, exc, tb):
-        pass
+        await self._exit_stack.__aexit__(exc_type, exc, tb)
 
     async def prompt_llm[T: (str, int, float, bool, NamedColor, Direction)](
         self, _type: type[T], prompt: str, images: list[str]
