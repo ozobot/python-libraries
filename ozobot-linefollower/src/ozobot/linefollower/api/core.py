@@ -3,6 +3,8 @@ from __future__ import annotations
 import typing
 
 from ozobot.common.logging import logger
+from ozobot.linefollower.api.light_effects import LightEffects
+from ozobot.linefollower.api.special_moves import SpecialMoves
 from ozobot.linefollower.datatypes import (
     Color,
     Direction,
@@ -32,6 +34,30 @@ class LineFollower:
         """
 
         return self._driver.memory
+
+    @property
+    def special_moves(self) -> SpecialMoves:
+        """
+        Predefined movements, such as a zigzag or a circle.
+
+        .. code-block:: python
+
+            await robot.special_moves.zigzag(50)
+        """
+
+        return SpecialMoves(self)
+
+    @property
+    def light_effects(self) -> LightEffects:
+        """
+        Predefined LED animations, such as police lights or a rainbow.
+
+        .. code-block:: python
+
+            await robot.light_effects.rainbow()
+        """
+
+        return LightEffects(self)
 
     def __init__(
         self,
