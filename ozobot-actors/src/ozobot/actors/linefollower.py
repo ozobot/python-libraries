@@ -5,6 +5,8 @@ import typing
 from ozobot.actors.actors import ActorDispatcher, context
 from ozobot.linefollower.api.core import LineFollower
 from ozobot.linefollower.api.data_access import WatcherOutputContainer
+from ozobot.linefollower.api.light_effects import LightEffects
+from ozobot.linefollower.api.special_moves import SpecialMoves
 from ozobot.linefollower.datatypes import Color, Direction, LEDMask, NamedColor, TAudio, TNote
 from ozobot.linefollower.driver.interface import ReadableRegion, ReadableWatchableRegion, VirtualMemoryRegions
 
@@ -46,6 +48,30 @@ class _ProxyVirtualMemoryRegions:
 
 
 data: VirtualMemoryRegions = _ProxyVirtualMemoryRegions()
+
+
+class _ProxyNamespace:
+    """
+    Proxy for a namespace property of the robot, such as `special_moves`.
+
+    Each attribute access is resolved by using the active actor dispatcher.
+    """
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    def __getattr__(self, name: str) -> typing.Any:
+        # do not resolve special attributes, introspection (e.g., by `inspect` or `unittest.mock`) must not
+        # depend on the dispatcher state
+        if name.startswith("__"):
+            raise AttributeError(name)
+
+        namespace = context.dispatcher.get_property(object, self._name)
+        return getattr(namespace, name)
+
+
+special_moves = typing.cast(SpecialMoves, _ProxyNamespace("special_moves"))
+light_effects = typing.cast(LightEffects, _ProxyNamespace("light_effects"))
 
 
 class _ProxyLastIntersection:
