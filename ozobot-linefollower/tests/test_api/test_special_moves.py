@@ -49,6 +49,69 @@ async def test_wave(sleep_mock: AsyncMock) -> None:
     ]
 
 
+class _OverridingRobot:
+    """Fake robot whose motion commands are only finished by the final rotation, like when overridden."""
+
+    def __init__(self, *, overridden_error: Exception | None = None, final_error: Exception | None = None) -> None:
+        self._overridden_error = overridden_error
+        self._final_error = final_error
+        self.started: list[asyncio.Task[typing.Any]] = []
+
+    async def _overridden(self) -> None:
+        task = asyncio.current_task()
+        assert task
+        self.started.append(task)
+        if self._overridden_error:
+            raise self._overridden_error
+        await asyncio.Event().wait()
+
+    async def rotate(self, angle_deg: float, angular_speed_degps: float) -> None:
+        if angle_deg > 0:
+            await self._overridden()
+        elif self._final_error:
+            raise self._final_error
+
+    async def set_velocity(self, linear_mmps: float, angular_degps: float, duration_s: float) -> None:
+        await self._overridden()
+
+
+async def test_wave_cancels_overridden_commands(sleep_mock: AsyncMock) -> None:
+    robot = _OverridingRobot()
+    await SpecialMoves(robot).wave(40)  # type: ignore[arg-type]
+
+    assert len(robot.started) == 3
+    assert all(t.cancelled() for t in robot.started)
+
+
+async def test_wave_ignores_failed_overridden_commands(sleep_mock: AsyncMock) -> None:
+    robot = _OverridingRobot(overridden_error=RuntimeError("overridden"))
+    await SpecialMoves(robot).wave(40)  # type: ignore[arg-type]
+
+    assert len(robot.started) == 3
+
+
+async def test_wave_raises_final_command_error(sleep_mock: AsyncMock) -> None:
+    robot = _OverridingRobot(final_error=RuntimeError("final"))
+    with pytest.raises(RuntimeError, match="final"):
+        await SpecialMoves(robot).wave(40)  # type: ignore[arg-type]
+
+    assert all(t.cancelled() for t in robot.started)
+
+
+async def test_wave_cancellation_cancels_running_commands(sleep_mock: AsyncMock) -> None:
+    robot = _OverridingRobot()
+    wave = asyncio.create_task(SpecialMoves(robot).wave(40))  # type: ignore[arg-type]
+    while not robot.started:
+        await _sleep(0)
+
+    wave.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await wave
+
+    assert robot.started
+    assert all(t.cancelled() for t in robot.started)
+
+
 async def test_wave_zero_speed() -> None:
     with pytest.raises(ValueError):
         await SpecialMoves(AsyncMock()).wave(0)

@@ -59,20 +59,28 @@ class SpecialMoves:
 
         angular_speed_radps = abs(speed_mmps / 20)
         angular_speed_degps = math.degrees(angular_speed_radps)
+        segment_s = 2 / angular_speed_radps
+
+        # Each segment is started shortly before the previous one ends, so that the robot does not stop in between.
+        # The new command overrides the running one, which then fails or does not finish at all, depending on
+        # the robot, so the results of the overridden commands are ignored.
+        #
+        # A task group is not used on purpose: it would wrap the errors of the final command in an exception group.
+        overridden: list[asyncio.Task[None]] = []
         try:
-            task = asyncio.create_task(self._robot.rotate(math.degrees(1), angular_speed_degps))
-            await asyncio.sleep(1 / angular_speed_radps - 0.05)
-            task = asyncio.create_task(
-                self._robot.set_velocity(speed_mmps, -angular_speed_degps, 2 / angular_speed_radps)
+            overridden.append(asyncio.create_task(self._robot.rotate(math.degrees(1), angular_speed_degps)))
+            await asyncio.sleep(segment_s / 2 - 0.05)
+            overridden.append(
+                asyncio.create_task(self._robot.set_velocity(speed_mmps, -angular_speed_degps, segment_s))
             )
-            await asyncio.sleep(2 / angular_speed_radps - 0.05)
-            task = asyncio.create_task(
-                self._robot.set_velocity(speed_mmps, angular_speed_degps, 2 / angular_speed_radps)
-            )
-            await asyncio.sleep(2 / angular_speed_radps - 0.05)
+            await asyncio.sleep(segment_s - 0.05)
+            overridden.append(asyncio.create_task(self._robot.set_velocity(speed_mmps, angular_speed_degps, segment_s)))
+            await asyncio.sleep(segment_s - 0.05)
             await self._robot.rotate(-math.degrees(1), angular_speed_degps)
         finally:
-            task.cancel()
+            for task in overridden:
+                task.cancel()
+            await asyncio.gather(*overridden, return_exceptions=True)
 
     async def circle(self, radius_mm: float, speed_mmps: float, duration_s: float, *, clockwise: bool = False) -> None:
         """
