@@ -19,7 +19,8 @@ Usage
 The API consists of a dispatcher class and specific actors' implementation. In short, the user needs to instantiate and register the dispatcher by calling :py:func:`~ozobot.actors.new_actor_dispatcher` and
 add the actors by :py:meth:`~ozobot.actors.ActorDispatcher.add` or :py:meth:`~ozobot.actors.ActorDispatcher.connect`. The actors can then be selected or masked by calling :py:meth:`~ozobot.actors.ActorDispatcher.actor` or :py:meth:`~ozobot.actors.ActorDispatcher.mask` respectivelly.  
 
-To call a function on the robot, a global function needs to be imported from a robot-specific module - for example `ozobot.actors.linefollower.move` provides `move` functionality for Evo and Ari.
+To call a function on the robot, a global function needs to be imported from a robot-specific module - for example `ozobot.actors.linefollower.move` provides `move` functionality for Evo and Ari. Robot attributes grouping related functionality are available in the same way, for example
+`await ozobot.actors.linefollower.special_moves.zigzag(50)` or `await ozobot.actors.linefollower.light_effects.rainbow()`.
 
 
 .. autoclass:: ozobot.actors.ActorDispatcher
