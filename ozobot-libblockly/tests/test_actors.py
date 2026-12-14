@@ -1,8 +1,11 @@
-from unittest.mock import AsyncMock, patch
+import typing
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pydantic
 import pytest
+from ozobot.libblockly.actors import BrowserTerminal, Camera, LLMBot
 from ozobot.libblockly.actors._driver.web import CameraWebDriver, LLMWebDriver
+from ozobot.libblockly.actors.exceptions import ActorNotOpenedError
 from ozobot.linefollower.datatypes import Direction, NamedColor
 
 _RPC_COROUTINE_MODULE_PATH = "ozobot.linefollower.driver.web.driver._rpcCoroutine"
@@ -47,3 +50,27 @@ async def test_prompt_llm(
 
     assert result == expected
     rpc_mock.assert_awaited_once_with("llm", "prompt_llm", (["prompt"], ["image"], rpc_type))
+
+
+_UNOPENED_ACTOR_CALLS = [
+    pytest.param(lambda: Camera("camera"), lambda a: a.grab_image(), id="camera"),
+    pytest.param(lambda: LLMBot("llm"), lambda a: a.prompt_llm(str, "prompt", []), id="llm"),
+    pytest.param(lambda: BrowserTerminal(), lambda a: a.user_io_print("message"), id="terminal"),
+]
+
+
+@pytest.mark.parametrize(("create", "call"), _UNOPENED_ACTOR_CALLS)
+async def test_legacy_actor_not_opened(create: typing.Callable, call: typing.Callable) -> None:
+    with pytest.raises(ActorNotOpenedError):
+        await call(create())
+
+
+@pytest.mark.parametrize(("create", "call"), _UNOPENED_ACTOR_CALLS)
+async def test_legacy_actor_closed(create: typing.Callable, call: typing.Callable) -> None:
+    actor = create()
+    with patch(f"{type(actor).__module__}.get_driver", return_value=MagicMock()):
+        async with actor:
+            pass
+
+    with pytest.raises(ActorNotOpenedError):
+        await call(actor)
