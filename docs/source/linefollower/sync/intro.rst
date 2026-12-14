@@ -109,6 +109,21 @@ A list of the supported actions with details can be found in the :ref:`API doc <
 
 
 .. code-block:: python
+  :caption: Special moves and light effects
+  :linenos:
+
+  from ozobot.evo import SyncEvoHandle
+
+  with SyncEvoHandle(name="OzoEvo-ABC*") as r:
+      # predefined movements are available in `special_moves` ..
+      r.special_moves.zigzag(50)
+      r.special_moves.circle(100, 50, 5)
+
+      # .. and predefined LED animations in `light_effects`
+      r.light_effects.rainbow()
+
+
+.. code-block:: python
   :caption: Multiple robots
   :linenos:
   

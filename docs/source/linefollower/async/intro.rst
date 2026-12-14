@@ -128,6 +128,31 @@ A list of the supported actions with details can be found in the :ref:`API doc <
   asyncio.run(main())
 
 
+.. code-block:: python
+  :caption: Special moves and light effects
+  :linenos:
+
+  import asyncio
+  from ozobot.evo import EvoHandle
+
+  async def main():
+      async with EvoHandle(name="OzoEvo-ABC*") as r:
+          # predefined movements are available in `special_moves` ..
+          await r.special_moves.zigzag(50)
+          await r.special_moves.circle(100, 50, 5)
+
+          # .. and predefined LED animations in `light_effects`
+          await r.light_effects.rainbow()
+
+          # both can be combined thanks to asyncio
+          await asyncio.gather(
+              r.special_moves.wave(50),
+              r.light_effects.police_lights(),
+          )
+
+  asyncio.run(main())
+
+
 
 .. code-block:: python
   :caption: Multiple robots and concurrency

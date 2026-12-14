@@ -33,3 +33,12 @@ Evo API reference
 	:members:
 	:inherited-members:
 
+
+Special moves and light effects API reference
+=============================================
+
+.. autoclass:: ozobot.linefollower.api.special_moves.SpecialMoves
+	:members:
+
+.. autoclass:: ozobot.linefollower.api.light_effects.LightEffects
+	:members:

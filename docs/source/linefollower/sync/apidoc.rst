@@ -33,3 +33,12 @@ Evo synchronous API reference
 	:members:
 	:inherited-members:
 
+
+Special moves and light effects synchronous API reference
+=========================================================
+
+.. autoclass:: ozobot.linefollower.api.sync.SyncSpecialMoves
+	:members:
+
+.. autoclass:: ozobot.linefollower.api.sync.SyncLightEffects
+	:members:
